@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checklistFor, cleanCode, openPack, parsePack, searchBook, type BookPack, type BookRow } from './book.ts';
+import { checklistFor, cleanCode, keepWhole, openPack, parsePack, searchBook, type BookPack, type BookRow } from './book.ts';
+import { EXERCISES } from '../data/exercises.ts';
 import { bookWeekdays, choices, dayName, fromBook, pair, recommend, show } from './bookprogram.ts';
 import { forWeek } from './generator.ts';
 import { blankProfile, type Profile } from './profile.ts';
@@ -13,7 +14,7 @@ const row = (r: Partial<BookRow>): BookRow => ({
 // made-up content: the real pack is never in the repository in the clear
 const pack: BookPack = {
   v: 1, built: 'test',
-  chapters: [{ n: 4, t: 'Pauze', en: 'Rest', pages: '1-2', sections: [{ t: 'Cât stai', en: 'How long', page: '1', items: [
+  chapters: [{ n: 4, t: 'Pauze', en: 'Rest', pages: '1-2', sections: [{ i: 3, t: 'Cât stai', en: 'How long', page: '1', items: [
     { k: 'p', t: 'Între seriile grele, câteva minute.' }, { k: 't', t: 'Tabel', rows: [['A', 'B'], ['izolare', 'scurt']] },
     { k: 'x', t: 'Presă', en: 'Leg Press', page: '3', m: 'cvadricepși', steps: ['Cobori'], notes: [], ids: ['leg_press'] }] }] }],
   programs: [{
@@ -49,10 +50,12 @@ test('a damaged pack is refused, unknown items are dropped', () => {
   assert.throws(() => parsePack({ v: 2 }));
   const p = parsePack({ v: 1, built: 'x', chapters: [{ n: 1, t: 'a', en: 'b', pages: '1', sections: [{ t: 's', en: 'e', page: '1', items: [{ k: 'zz', t: 'x' }, { k: 'p', t: 'y' }] }] }], programs: [] });
   assert.deepEqual(p.chapters[0]?.sections[0]?.items, [{ k: 'p', t: 'y' }]);
+  assert.equal(p.chapters[0]?.sections[0]?.i, 0, 'a pack without indexes counts its sections');
 });
 
 test('search ignores diacritics and needs every word; checklists are found by library id', () => {
   assert.equal(searchBook(pack, 'cat stai').length, 1);
+  assert.equal(searchBook(pack, 'cat stai')[0]?.section, 3, 'the place in the chapter, not in the pack');
   assert.equal(searchBook(pack, 'seriile minute')[0]?.text, 'Între seriile grele, câteva minute.');
   assert.equal(searchBook(pack, 'seriile zebra').length, 0);
   assert.equal(checklistFor(pack, 'leg_press')?.t, 'Presă');
@@ -99,6 +102,23 @@ test('limits use the printed substitutions first and never double an exercise of
   assert.equal(mine.notes.length, 1);
 });
 
+test('a row nothing can stand in for is left out, and its superset partner is done alone', () => {
+  const b = { ...pack.programs[0]!, days: [{ name: 'Upper #1', time: '60', rest: '2-3', rows: [row({ ss: '1', en: 'Dip', id: 'dip', s1id: 'pec_deck', s2id: 'bench' }), row({ ss: '1', en: 'Plank', id: 'plank' })] }] };
+  assert.deepEqual(fromBook(b, free, {}, [0]).sessions[0]?.exercises.map((x) => x.superset), ['1', '1']);
+  const bare: Profile = { ...free, equipment: ['bodyweight'], avoid: EXERCISES.filter((e) => e.pattern === 'hPush').map((e) => e.id) };
+  assert.equal(choices(b.days[0]!, bare, () => undefined)[0]?.skip, true);
+  const prog = fromBook(b, bare, {}, [0]);
+  assert.deepEqual(prog.sessions[0]?.exercises.map((x) => [x.exerciseId, x.superset]), [['plank', null]]);
+  assert.match(prog.notes.at(-1) ?? '', /1 exercițiu e scos/);
+});
+
+test('weak points get a set more on isolation work, up to a fifth of the group, from the intermediate level', () => {
+  const b = { ...pack.programs[0]!, days: [{ name: 'Upper #1', time: '60', rest: '2-3', rows: [row({ en: 'Pec Deck', id: 'pec_deck' }), row({ en: 'Dip', id: 'dip' })] }] };
+  const sets = (level: Profile['level']) => fromBook(b, { ...free, level, weak: ['chest'] }, {}, [0]).sessions[0]!.exercises.map((x) => [x.sets, x.shift]);
+  assert.deepEqual(sets('beginner'), [[3, undefined], [3, undefined]]);
+  assert.deepEqual(sets('intermediate'), [[4, 1], [3, undefined]]);
+});
+
 test('book weeks stay as printed; only the lighter week changes', () => {
   const x = fromBook(pack.programs[0]!, free, {}, [0, 3]).sessions[0]!.exercises[1]!;
   assert.equal(forWeek(x, { week: 1, block: 1, deload: false, label: '' }, 8), x);
@@ -117,4 +137,12 @@ test('the followed program survives a backup; the book content is not part of it
   assert.deepEqual(parseState({ book: { n: 6, weekdays: [0, 1, 3, 9] } }).book, { n: 6, weekdays: [0, 1, 3] });
   assert.equal(parseState({ book: { n: 44 } }).book, null);
   assert.equal(parseState({}).book, null);
+});
+
+test('ranges and sets × reps stay on one line in a cell; thousands may break', () => {
+  assert.equal(keepWhole('Helcometru 4 × 10–12, 3 × 8'), 'Helcometru <span class="nb">4 × 10–12</span>, <span class="nb">3 × 8</span>');
+  assert.equal(keepWhole('0,5–1%'), '<span class="nb">0,5–1%</span>');
+  assert.equal(keepWhole('+5–10% pe lună'), '+<span class="nb">5–10%</span> pe lună');
+  assert.equal(keepWhole('3.150–3.300'), '3.150–3.300');
+  assert.equal(keepWhole('1.000 m'), '1.000 m');
 });

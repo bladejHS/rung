@@ -1,9 +1,8 @@
-/* The questionnaire's answers: everything the program, the progress checks and the nutrition numbers are built from. */
+/* The questionnaire's answers: everything the program, the cardio and the progress checks are built from. */
 import type { Equipment, Muscle } from '../data/exercises.ts';
 
-export type Sex = 'm' | 'f';
 export type Level = 'beginner' | 'intermediate' | 'advanced';
-export type Goal = 'fatloss' | 'recomp' | 'muscle' | 'strength';
+export type Goal = 'fatloss' | 'muscle' | 'strength';
 export type Pain = 'shoulder' | 'elbow' | 'lowback' | 'knee' | 'hip';
 export type Job = 'desk' | 'light' | 'standing' | 'physical';
 export type CardioKind = 'bike' | 'rower' | 'incline' | 'elliptical' | 'airbike' | 'swim' | 'walk';
@@ -12,12 +11,8 @@ export interface Profile {
   name: string;
   /** Why they train, in their own words: the top of the goal hierarchy (chapter 3), kept in sight on Azi. */
   why: string;
-  sex: Sex;
-  age: number;
-  heightCm: number;
+  /** Body weight, kg: what pull-ups, dips and the assisted machine really lift. */
   weightKg: number;
-  /** Body fat %, an estimate; null when unknown. */
-  bf: number | null;
   level: Level;
   goal: Goal;
   days: number;
@@ -34,16 +29,14 @@ export interface Profile {
   avoid: string[];
   weak: Muscle[];
   cardio: CardioKind[];
+  /** Hours slept on a usual night, used until enough nights are noted. */
   sleepH: number;
+  /** How active the days are: the more, the less cardio is needed. */
   job: Job;
-  /** A slow metabolism the user knows of: the low end of each multiplier range of Table 14.1. */
-  slow: boolean;
-  /** Goal body weight, kg, or null. */
-  goalKg: number | null;
 }
 
 export const LEVEL_NAMES: Record<Level, string> = { beginner: 'Începător', intermediate: 'Intermediar', advanced: 'Avansat' };
-export const GOAL_NAMES: Record<Goal, string> = { fatloss: 'Slăbire cu mușchii păstrați', recomp: 'Recompoziție', muscle: 'Masă musculară', strength: 'Forță' };
+export const GOAL_NAMES: Record<Goal, string> = { fatloss: 'Slăbire cu mușchii păstrați', muscle: 'Masă musculară', strength: 'Forță' };
 export const PAIN_NAMES: Record<Pain, string> = { shoulder: 'Umeri', elbow: 'Coate', lowback: 'Spate jos', knee: 'Genunchi', hip: 'Șold' };
 export const JOB_NAMES: Record<Job, string> = { desk: 'Birou, puțină mișcare', light: 'Birou și mers zilnic', standing: 'În picioare, activ', physical: 'Muncă fizică grea' };
 export const CARDIO_NAMES: Record<CardioKind, string> = {
@@ -58,9 +51,9 @@ export function defaultWeekdays(days: number): number[] {
 
 export function blankProfile(): Profile {
   return {
-    name: '', why: '', sex: 'm', age: 25, heightCm: 180, weightKg: 80, bf: null, level: 'beginner', goal: 'muscle', days: 4,
+    name: '', why: '', weightKg: 80, level: 'beginner', goal: 'muscle', days: 4,
     weekdays: defaultWeekdays(4), minutes: 60, equipment: ['barbell', 'db', 'cable', 'machine', 'bodyweight', 'pullup', 'bench'],
-    dbMax: 40, kneeSensitive: false, noAxial: false, pain: [], avoid: [], weak: [], cardio: ['bike', 'incline'], sleepH: 7, job: 'desk', slow: false, goalKg: null,
+    dbMax: 40, kneeSensitive: false, noAxial: false, pain: [], avoid: [], weak: [], cardio: ['bike', 'incline'], sleepH: 7, job: 'desk',
   };
 }
 

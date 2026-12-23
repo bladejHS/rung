@@ -5,13 +5,14 @@
 export type BookItem =
   | { k: 'p'; t: string }
   | { k: 't'; t: string; rows: string[][] }
-  | { k: 'r' | 'n'; t: string; to: string }
+  | { k: 'r'; t: string; to: string }
   | BookChecklist;
 
 /** An exercise of chapter 4: the muscles, the steps, the notes, and the library exercises it serves. */
 export interface BookChecklist { k: 'x'; t: string; en: string; page: string; m: string; steps: string[]; notes: string[]; ids: string[] }
 
-export interface BookSection { t: string; en: string; page: string; items: BookItem[] }
+/** `i` is the section's place in its chapter: a pack may leave some out, and links and read marks still hold. */
+export interface BookSection { i: number; t: string; en: string; page: string; items: BookItem[] }
 export interface BookChapter { n: number; t: string; en: string; pages: string; sections: BookSection[] }
 
 /** One row of a program table, as printed. `ss` is the superset's number or empty; `printed` is a misprint kept for the record. */
@@ -37,7 +38,6 @@ function parseItem(x: Record<string, unknown>): BookItem | null {
     case 'p': return { k: 'p', t };
     case 't': return { k: 't', t, rows: Array.isArray(x['rows']) ? x['rows'].map(strs) : [] };
     case 'r': return { k: 'r', t, to: str(x['to']) };
-    case 'n': return { k: 'n', t, to: str(x['to']) };
     case 'x': return { k: 'x', t, en: str(x['en']), page: str(x['page']), m: str(x['m']), steps: strs(x['steps']), notes: strs(x['notes']), ids: strs(x['ids']) };
     default: return null;
   }
@@ -57,7 +57,7 @@ export function parsePack(raw: unknown): BookPack {
     v: 1, built: str(raw['built']),
     chapters: records(raw['chapters']).map((c) => ({
       n: num(c['n']), t: str(c['t']), en: str(c['en']), pages: str(c['pages']),
-      sections: records(c['sections']).map((s) => ({ t: str(s['t']), en: str(s['en']), page: str(s['page']), items: records(s['items']).map(parseItem).filter((i): i is BookItem => i != null) })),
+      sections: records(c['sections']).map((s, at) => ({ i: typeof s['i'] === 'number' ? s['i'] : at, t: str(s['t']), en: str(s['en']), page: str(s['page']), items: records(s['items']).map(parseItem).filter((i): i is BookItem => i != null) })),
     })),
     programs: records(raw['programs']).map((p) => ({
       n: num(p['n']), split: str(p['split']), level: str(p['level']), goal: str(p['goal']), time: str(p['time']),
@@ -94,6 +94,9 @@ export function checklistFor(pack: BookPack, exerciseId: string): BookChecklist 
   return null;
 }
 
+/** An escaped table cell with its ranges and "sets × reps" kept whole: split at the dash, "8–10" is hard to read. */
+export const keepWhole = (html: string) => html.replace(/(^|[^\d.])((?:\d{1,2} × )?\d{1,3}(?:,\d+)?–\d{1,3}(?:,\d+)?%?|\d{1,2} × \d{1,3})(?!\.?\d)/g, '$1<span class="nb">$2</span>');
+
 /** Text without diacritics and case, for the search. */
 export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
@@ -106,13 +109,13 @@ export function searchBook(pack: BookPack, query: string, max = 40): Hit[] {
   const words = plain(query).split(/\s+/).filter((w) => w.length > 1);
   if (!words.length) return [];
   const inTitle: Hit[] = [], inText: Hit[] = [];
-  for (const c of pack.chapters) c.sections.forEach((s, section) => {
-    const title = plain(`${s.t} ${s.en}`);
+  for (const c of pack.chapters) for (const s of c.sections) {
+    const section = s.i, title = plain(`${s.t} ${s.en}`);
     if (words.every((w) => title.includes(w))) inTitle.push({ chapter: c.n, section, title: s.t, text: s.items[0] ? itemText(s.items[0]) : '' });
     for (const i of s.items) {
       const text = itemText(i), hay = plain(text);
       if (words.every((w) => hay.includes(w))) inText.push({ chapter: c.n, section, title: i.k === 'x' ? i.t : s.t, text: i.k === 'x' ? i.steps[0] ?? '' : text });
     }
-  });
+  }
   return [...inTitle, ...inText].slice(0, max);
 }

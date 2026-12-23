@@ -3,10 +3,9 @@
    dimmer. */
 import { EXERCISES, exerciseById, MUSCLE_NAMES, MUSCLES, type Pattern } from '../data/exercises.ts';
 import { usable } from '../logic/generator.ts';
-import { e1rm, maxTests, PCT_TABLE, type TestStep } from '../logic/progress.ts';
+import { bestE1rm, e1rm, historyOf, maxTests, PCT_TABLE, type TestStep } from '../logic/progress.ts';
 import { bookChecklist, chapterLink } from './book.ts';
 import { esc, hero, n1, parseNum, program, state } from './core.ts';
-import { lastSets } from './session.ts';
 
 const GROUPS: [string, Pattern[]][] = [
   ['Genuflexiune', ['squat', 'kneeExt']], ['Balans din șold', ['hinge', 'hipExt', 'kneeFlex', 'abduction']], ['Împins', ['hPush', 'vPush', 'chestIso']],
@@ -17,15 +16,15 @@ const PILLAR = [
   { t: 'Umerii', d: 'Strângi pieptul și dorsalii în același timp și închizi pumnii. Umărul se așază centrat în articulație.' },
   { t: 'Șoldurile', d: 'Strângi fesierii și adductorii. „Înșurubezi” tălpile în sol: degetul mare apasă, arcul se ridică, genunchii ies ușor în afară.' },
   { t: 'Respirația', d: 'O inspirație completă pe nas, în 360°: burta, coastele și spatele se umflă deodată.' },
-  { t: 'Blocarea', d: 'Ții aerul și strângi trunchiul din toate părțile, ca și cum ai apropia sternul de bazin. Câteva secunde, apoi expiri și te relaxezi.' },
+  { t: 'Încordarea', d: 'Ții aerul și strângi trunchiul din toate părțile, ca și cum ai apropia sternul de bazin. Câteva secunde, apoi expiri și te relaxezi.' },
 ];
 
 const DIMMER = [
-  { v: 0, t: 'Liber', d: 'Mișcare fără greutate, yoga, mobilitate: fără tensiune intenționată.' },
-  { v: 15, t: 'Ușor', d: 'Fără greutate sau sarcini zilnice: 10–20% din tensiune.' },
-  { v: 50, t: 'Moderat', d: 'Greutăți moderate, sau zile cu rigiditate și oboseală.' },
-  { v: 80, t: 'Greu', d: 'Seriile grele: tensiune mare, respirația o reglează.' },
-  { v: 100, t: 'Maxim', d: 'Efort maxim: tot pilonul, 100%. Cu istoric de durere, mai multă tensiune chiar și la sarcini ușoare.' },
+  { t: 'Liber', part: '0%', d: 'Întinderi, mobilitate, yoga: fără greutate te îndoi și te răsucești fără griji.' },
+  { t: 'Fără greutate', part: '10–20%', d: 'Cât să ții trunchiul stabil. Dacă ești odihnit și fără dureri, ajunge și când ridici ceva ușor de jos.' },
+  { t: 'Greutate medie', part: '20–50%', d: 'Seriile de încălzire și greutățile moderate. La fel în treburile zilnice, când ești înțepenit sau obosit.' },
+  { t: 'Greutate mare', part: '50–80%', d: 'Seriile grele. După o durere sau o accidentare, de la 50% în sus și la mișcările de zi cu zi.' },
+  { t: 'Efort maxim', part: '100%', d: 'O singură repetare cât poți de greu: tot pilonul strâns, ca să protejezi coloana.' },
 ];
 
 const load = (best: number, pct: number) => n1(Math.round((best * pct) / 100 / 2.5) * 2.5);
@@ -62,11 +61,11 @@ export function techniqueHtml(): string {
   }).join('');
   return `${hero('cable', 'Treapta 1 și pilonul', 'Tehnică', 'Coborâre controlată, amplitudine completă, același standard la fiecare repetare.')}
   <div class="pad">
-    <section class="card rise"><h2>Pilonul: patru pași înainte de fiecare serie grea</h2><p class="hint">Umerii, șoldurile și trunchiul lucrează ca o singură unitate: „blochează ce vrei să protejezi”. Atinge pașii pe rând.</p>
+    <section class="card rise"><h2>Pilonul: patru pași înainte de fiecare serie grea</h2><p class="hint">Umerii, șoldurile și trunchiul lucrează ca o singură unitate: „încordează ce vrei să protejezi”. Atinge pașii pe rând.</p>
       <div class="pillar">${PILLAR.map((x, i) => `<button class="pstep" data-pillar="${i}" style="--i:${i}"><span>${i + 1}</span><b>${x.t}</b><small>${x.d}</small></button>`).join('')}</div></section>
     <section class="card rise"><h2>Variatorul de tensiune</h2><p class="hint">Cât de mult strângi depinde de greutate, viteză, oboseală și de istoricul tău de durere.</p>
       <input type="range" min="0" max="4" step="1" value="3" class="dimmer" data-dimmer aria-label="Nivel de tensiune">
-      <div class="dim-out" id="dim-out"><b>${DIMMER[3]!.t}</b><p>${DIMMER[3]!.d}</p></div></section>
+      <div class="dim-out" id="dim-out">${dimmerText(3)}</div></section>
     <section class="card rise"><h2>Zona neutră</h2><p>Neutru nu înseamnă o singură poziție, ci o zonă. Ea se îngustează cu greutatea, viteza, oboseala, durerea și lipsa de experiență. Pornești îngust și o lărgești treptat; accidentările apar mai ales în coborârile scăpate de sub control.</p>
       <p class="hint">Mentalitatea de stăpânire: calitate înainte de cantitate, feedback continuu, aceeași rigoare la fiecare repetare. Înveți în trei faze: lent și cu greșeli, apoi rafinat cu indicații, apoi pe pilot automat.</p></section>
     <section class="card rise"><h2>Calculator de maxim (1RM)</h2><p class="hint">Dintr-o serie grea recentă, de 3–6 repetări. Are rost la genuflexiuni, împins la bancă, îndreptări și presă, mai ales pentru forță.</p>
@@ -78,15 +77,16 @@ export function techniqueHtml(): string {
 }
 
 export function dimmerText(level: number): string {
-  const d = DIMMER[Math.max(0, Math.min(4, level))]!;
-  return `<b>${d.t}</b><p>${d.d}</p>`;
+  const x = DIMMER[level];
+  return x ? `<b>${x.t} · ${x.part}</b><p>${x.d}</p>` : '';
 }
 
 export function exerciseHtml(id: string): string {
   const e = exerciseById(id);
   if (!e) return '<div class="pad"><p>Exercițiul nu există.</p></div>';
-  const prev = lastSets(id, '9999-12-31');
-  const best = prev ? Math.max(...prev.map((s) => e1rm(s.kg, s.reps, s.rpe))) : 0;
+  // with the body in the load, shares of the maximum say nothing about the plates
+  const last = e.body || e.assisted ? undefined : historyOf(e, Object.values(state.logs), 0).at(-1);
+  const best = last ? bestE1rm(last.sets) : 0;
   const subs = EXERCISES.filter((x) => x.pattern === e.pattern && x.id !== e.id).slice(0, 4);
   const tempo = `${e.focus ? `<p class="focus">${esc(e.focus)}</p>` : ''}<p class="hint">${e.timed ? 'Respiri scurt, fără să pierzi tensiunea din trunchi.' : 'Inspiri la coborâre, expiri la urcare. Coborârea controlată, 1–3 secunde; aceeași amplitudine la orice greutate.'}</p>`;
   return `${hero(e.equipment.includes('machine') ? 'machine' : e.equipment.includes('cable') ? 'cable' : 'dumbbell', MUSCLES.filter((m) => (e.targets[m] ?? 0) > 0).map((m) => MUSCLE_NAMES[m]).join(' · '), e.name)}

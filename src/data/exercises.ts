@@ -32,6 +32,10 @@ export interface Exercise {
   step: number;
   /** Held for seconds, not counted in reps. */
   timed?: boolean;
+  /** The share of the body lifted on top of any plates: pull-ups, dips, push-ups. */
+  body?: number;
+  /** The machine's plates help instead of resisting: fewer kg is harder. */
+  assisted?: boolean;
   techniques: Technique[];
   cues: string[];
   /** A cue for the mind-muscle connection (rung 4, Table 7.1), where the book gives one. */
@@ -62,7 +66,7 @@ export const EXERCISES: Exercise[] = [
     cues: ['Bara pe trapez, mâinile o țin ferm.', 'Pasul destul de lung cât genunchiul din față să rămână deasupra tălpii.', 'Genunchiul din spate coboară spre sol fără să lovească.'] }),
   // hip hinge
   ex({ id: 'deadlift', name: 'Îndreptări', pattern: 'hinge', tier: 'primary', equipment: ['barbell'], targets: { glutes: 1, hamstrings: 0.5, back: 0.5 }, step: 2.5, techniques: [],
-    cues: ['Tibia la un deget de bară, picioarele la lățimea șoldurilor, încălțări plate.', 'Tragi „jocul” din bară înainte să pleci; bara rămâne lipită de picioare.', 'Expiri după ce bara trece de genunchi; o secundă blocat sus.', 'Fără să o sari din sol între repetări.'] }),
+    cues: ['Tibia la un deget de bară, picioarele la lățimea șoldurilor, încălțări plate.', 'Tragi „jocul” din bară înainte să pleci; bara rămâne lipită de picioare.', 'Expiri după ce bara trece de genunchi; o secundă blocat sus.', 'Între repetări te oprești: bara nu sare de pe podea.'] }),
   ex({ id: 'rdl', name: 'Îndreptări românești cu bara', pattern: 'hinge', tier: 'primary', equipment: ['barbell'], targets: { hamstrings: 1, glutes: 0.5 }, step: 2.5, techniques: [],
     cues: ['Pornești din picioare, cu bara la mijlocul coapselor.', 'Șoldurile pleacă înapoi, genunchii ușor îndoiți, bara deasupra mijlocului tălpii.', 'Cobori până simți întinderea puternică în femurali, cu spatele neutru.'] }),
   ex({ id: 'db_rdl', name: 'Îndreptări românești cu gantere', pattern: 'hinge', tier: 'secondary', equipment: ['db'], targets: { hamstrings: 1, glutes: 0.5 }, step: 2, techniques: ['stretch'],
@@ -108,9 +112,9 @@ export const EXERCISES: Exercise[] = [
     cues: ['Mânerele la nivelul pieptului de jos.', 'Spătarul lipit, omoplații strânși.', 'Întindere completă la revenire.'] }),
   ex({ id: 'incline_machine', name: 'Împins înclinat la aparat', pattern: 'hPush', tier: 'secondary', equipment: ['machine'], targets: { chest: 1 }, step: 5, techniques: ['drop', 'stretch'],
     cues: ['Scaunul reglat cât mânerele să pornească din dreptul pieptului de sus.', 'Omoplații strânși, spatele lipit.', 'Întindere completă la revenire.'] }),
-  ex({ id: 'dip', name: 'Flotări la paralele', pattern: 'hPush', tier: 'secondary', equipment: ['bodyweight'], targets: { chest: 1 }, step: 2.5, techniques: [],
+  ex({ id: 'dip', name: 'Flotări la paralele', pattern: 'hPush', tier: 'secondary', equipment: ['bodyweight'], targets: { chest: 1 }, step: 2.5, body: 1, techniques: [],
     cues: ['Te apleci ușor înainte.', 'Cobori până la un unghi de aproximativ 90° la cot.', 'Scurtezi coborârea dacă umerii protestează; există și varianta asistată.'] }),
-  ex({ id: 'push_up', name: 'Flotări', pattern: 'hPush', tier: 'secondary', equipment: ['bodyweight'], targets: { chest: 1 }, step: 0, techniques: [],
+  ex({ id: 'push_up', name: 'Flotări', pattern: 'hPush', tier: 'secondary', equipment: ['bodyweight'], targets: { chest: 1 }, step: 0, body: 0.65, techniques: [],
     cues: ['„Înșurubează” palmele în sol.', 'Corpul o linie dreaptă, de la cap la călcâie.', 'Pieptul aproape de sol la fiecare repetare.'] }),
   // vertical push
   ex({ id: 'ohp', name: 'Împins deasupra capului cu bara', pattern: 'vPush', tier: 'primary', equipment: ['barbell'], targets: { sideDelts: 0.5, triceps: 0 }, step: 2.5, techniques: [],
@@ -122,11 +126,11 @@ export const EXERCISES: Exercise[] = [
   ex({ id: 'machine_shoulder', name: 'Împins la aparat pentru umeri', pattern: 'vPush', tier: 'secondary', equipment: ['machine'], targets: { sideDelts: 0.5 }, step: 5, techniques: ['drop'],
     cues: ['Mânerele pornesc de la nivelul umerilor.', 'Spatele lipit de spătar.', 'Coborâre controlată.'] }),
   // vertical pull
-  ex({ id: 'pull_up', name: 'Tracțiuni', pattern: 'vPull', tier: 'primary', equipment: ['pullup'], targets: { back: 1 }, step: 2.5, techniques: ['lengthened'],
+  ex({ id: 'pull_up', name: 'Tracțiuni', pattern: 'vPull', tier: 'primary', equipment: ['pullup'], targets: { back: 1 }, step: 2.5, body: 1, techniques: ['lengthened'],
     cues: ['Priza de aproximativ 1,5 ori lățimea umerilor.', 'Pornești din atârnare completă, cu întindere.', 'Coatele trag în jos, spre buzunare.'] }),
-  ex({ id: 'chin_up', name: 'Tracțiuni cu palmele spre tine', pattern: 'vPull', tier: 'primary', equipment: ['pullup'], targets: { back: 1 }, step: 2.5, techniques: ['lengthened'],
+  ex({ id: 'chin_up', name: 'Tracțiuni cu palmele spre tine', pattern: 'vPull', tier: 'primary', equipment: ['pullup'], targets: { back: 1 }, step: 2.5, body: 1, techniques: ['lengthened'],
     cues: ['Priza la lățimea umerilor, palmele spre tine.', 'Pornești din atârnare completă.', 'Bicepsul lucrează mai mult decât la tracțiunile obișnuite.'] }),
-  ex({ id: 'assisted_pull', name: 'Tracțiuni asistate la aparat', pattern: 'vPull', tier: 'secondary', equipment: ['machine'], targets: { back: 1 }, step: 5, techniques: ['lengthened', 'drop'],
+  ex({ id: 'assisted_pull', name: 'Tracțiuni asistate la aparat', pattern: 'vPull', tier: 'secondary', equipment: ['machine'], targets: { back: 1 }, step: 5, assisted: true, techniques: ['lengthened', 'drop'],
     cues: ['Aceeași mișcare ca la tracțiuni, cu ajutor de la contragreutate.', 'Mai puțină asistență înseamnă progres.', 'Întindere completă sus.'] }),
   ex({ id: 'pulldown', name: 'Tracțiuni la helcometru', pattern: 'vPull', tier: 'secondary', equipment: ['cable'], targets: { back: 1 }, step: 2.5, techniques: ['lengthened', 'drop', 'stretch'],
     cues: ['Coapsele fixate sub perne.', 'Priza de 1–1,5 ori lățimea umerilor; mânerul în V lucrează bine dorsalii.', 'Ții aceeași variantă câteva săptămâni, ca să vezi progresul.'], focus: 'Simte cum se întind dorsalii la revenire.' }),

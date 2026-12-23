@@ -1,18 +1,18 @@
 /* RUNG: routing, the bottom bar, the sheet, the opening, and one delegated listener for every screen. */
 import './styles.css';
-import { render, route, setRenderer, state, toast, go } from './ui/core.ts';
-import { homeHtml, markSvg, saveWhy } from './ui/home.ts';
+import { render, route, setRenderer, state, toast, today, go } from './ui/core.ts';
+import { homeHtml, markCardio, markSvg, saveWhy } from './ui/home.ts';
 import { quizBind, quizHtml } from './ui/quiz.ts';
 import { pickSwap, programHtml, swapSheet } from './ui/program.ts';
-import { addRest, sessionBind, sessionHtml, stopRest } from './ui/session.ts';
-import { ladderHtml, rungHtml, toggleRead } from './ui/ladder.ts';
+import { addRest, keepAwake, sessionBind, sessionHtml, stopRest } from './ui/session.ts';
+import { ladderHtml, markRead, rungHtml } from './ui/ladder.ts';
 import { dimmerText, exerciseHtml, maxSubmit, techniqueHtml } from './ui/technique.ts';
-import { markPhotos, progressHtml, progressSubmit } from './ui/progress.ts';
-import { recoveryHtml, recoverySubmit, setDeload, togglePain, toggleSign } from './ui/recovery.ts';
-import { nutritionHtml } from './ui/nutrition.ts';
+import { markPhotos, progressHtml } from './ui/progress.ts';
+import { markSign, recoveryHtml, recoverySubmit, togglePain, toggleSign } from './ui/recovery.ts';
 import { chapterHtml, chaptersHtml, hitsHtml, markSection, refreshBook, scrollToSection, submitUnlock } from './ui/book.ts';
-import { bookProgramHtml, followSheet, programsHtml, setFilter, submitFollow, unfollow } from './ui/bookprograms.ts';
-import { importBackup, settingsAction, settingsHtml } from './ui/settings.ts';
+import { bookProgramHtml, followSheet, programsHtml, setFilter, submitFollow } from './ui/bookprograms.ts';
+import { letPilotPick, pilot, pilotHtml, undo } from './ui/pilot.ts';
+import { importBackup, saveBodyKg, settingsAction, settingsHtml } from './ui/settings.ts';
 
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');
@@ -31,13 +31,13 @@ const MORE: [string, string, string][] = [
   ['books', 'Programele din carte', 'Toate cele 20, copiate'],
   ['technique', 'Tehnică', 'Biblioteca, pilonul, 1RM'],
   ['recovery', 'Recuperare', 'Somn, descărcare, durere'],
-  ['nutrition', 'Nutriție', 'Calorii, proteine, suplimente'],
+  ['auto', 'Pilot automat', 'Ce am schimbat și de ce'],
   ['settings', 'Setări', 'Chestionar, backup, surse'],
 ];
 
 function paintNav(active: string): void {
   if (!nav) return;
-  const tab = ['technique', 'recovery', 'nutrition', 'settings', 'ex', 'cartea', 'cap'].includes(active) ? 'more' : ['session', 'books', 'bp'].includes(active) ? 'program' : active === 'rung' ? 'ladder' : active;
+  const tab = ['technique', 'recovery', 'auto', 'settings', 'ex', 'cartea', 'cap'].includes(active) ? 'more' : ['session', 'books', 'bp'].includes(active) ? 'program' : active === 'rung' ? 'ladder' : active;
   nav.innerHTML = TABS.map(([id, label, icon]) => `<a href="${id === 'more' ? '#' : `#/${id}`}" ${id === 'more' ? 'data-more' : ''} class="${tab === id ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${label}</span></a>`).join('');
 }
 
@@ -64,14 +64,22 @@ function countUp(root: HTMLElement): void {
   });
 }
 
+/** The screen on show, and the day it was drawn on. */
+let shown = '', drawnOn = '';
+
 function view(): void {
   if (!app) return;
   const [name = 'home', a, b] = route();
   if (!state.profile && name !== 'quiz') { location.replace('#/quiz'); return; }
   closeSheet();
+  // the autopilot waits for the end of a session: nothing changes under the lifter's hands
+  if (shown === 'session' && name !== 'session') pilot();
+  if (name === 'rung') markRead(a ?? '');
+  void keepAwake(name === 'session');
+  shown = name; drawnOn = today();
   const html: Record<string, () => string> = {
     quiz: quizHtml, home: homeHtml, program: programHtml, ladder: ladderHtml, technique: techniqueHtml,
-    progress: progressHtml, recovery: recoveryHtml, nutrition: nutritionHtml, settings: settingsHtml,
+    progress: progressHtml, recovery: recoveryHtml, auto: pilotHtml, settings: settingsHtml,
     session: () => sessionHtml(a ?? '', b), rung: () => rungHtml(a ?? ''), ex: () => exerciseHtml(a ?? ''),
     cartea: chaptersHtml, cap: () => chapterHtml(a ?? '', b), books: programsHtml, bp: () => bookProgramHtml(a ?? ''),
   };
@@ -109,7 +117,7 @@ document.addEventListener('click', (ev) => {
   // an icon is an SVGElement, not an HTMLElement: a tap right on it must count too
   const t = ev.target;
   if (!(t instanceof Element)) return;
-  const el = t.closest<HTMLElement>('[data-more],[data-close],[data-swap],[data-pick],[data-read],[data-pillar],[data-photo],[data-rest],[data-redo],[data-newblock],[data-export],[data-reset],[data-forget],[data-follow],[data-unfollow],[data-bf],[data-openall],[data-pain],[data-deload]');
+  const el = t.closest<HTMLElement>('[data-more],[data-close],[data-swap],[data-pick],[data-pillar],[data-photo],[data-rest],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio]');
   if (!el) return;
   const d = el.dataset;
   if (d['more'] != null) {
@@ -121,14 +129,14 @@ document.addEventListener('click', (ev) => {
   if (d['swap']) { openSheet(swapSheet(d['swap'])); return; }
   if (d['pick'] != null) { pickSwap(d['pick']); return; }
   if (d['follow']) { openSheet(followSheet(d['follow'])); return; }
-  if (d['unfollow'] != null) { unfollow(); return; }
+  if (d['letpick'] != null) { letPilotPick(); return; }
+  if (d['undo']) { keepPlace(() => undo(d['undo'] ?? '')); return; }
+  if (d['cardio'] != null) { keepPlace(() => markCardio(Number(d['cardio']))); return; }
   if (d['bf']) { setFilter(d['bf']); return; }
   if (d['pain']) { keepPlace(() => togglePain(d['pain'] ?? '')); return; }
-  if (d['deload']) { keepPlace(() => setDeload(d['deload'] === 'start')); return; }
   if (d['openall'] != null) { app?.querySelectorAll('details.bsec').forEach((x) => x.setAttribute('open', '')); return; }
-  if (d['read']) { toggleRead(d['read']); render(); return; }
   if (d['pillar'] != null) { el.classList.toggle('lit'); return; }
-  if (d['photo'] != null) { markPhotos(); return; }
+  if (d['photo'] != null) { keepPlace(markPhotos); return; }
   if (d['rest'] === 'stop') { stopRest(); return; }
   if (d['rest'] === 'add') { addRest(30); return; }
   settingsAction(el);
@@ -141,7 +149,8 @@ document.addEventListener('submit', (ev) => {
   if (f.dataset['form'] === 'unlock') { void submitUnlock(f); return; }
   if (f.dataset['form'] === 'follow') { submitFollow(f); return; }
   if (f.dataset['form'] === 'why') { saveWhy(f); return; }
-  if (!progressSubmit(f) && !maxSubmit(f)) recoverySubmit(f);
+  if (f.dataset['form'] === 'bodykg') { keepPlace(() => saveBodyKg(f)); return; }
+  if (!maxSubmit(f)) recoverySubmit(f);
 });
 
 document.addEventListener('input', (ev) => {
@@ -160,7 +169,10 @@ document.addEventListener('input', (ev) => {
 
 document.addEventListener('change', (ev) => {
   const t = ev.target;
-  if (t instanceof HTMLInputElement && t.dataset['sign'] != null) { const { sign } = t.dataset, on = t.checked; keepPlace(() => toggleSign(Number(sign), on)); }
+  if (t instanceof HTMLInputElement && t.dataset['sign'] != null) {
+    const sign = Number(t.dataset['sign']), on = t.checked;
+    if (shown === 'session') markSign(sign, on); else keepPlace(() => toggleSign(sign, on));
+  }
   if (t instanceof HTMLInputElement && t.id === 'imp' && t.files?.[0]) void importBackup(t.files[0]);
 });
 
@@ -186,12 +198,24 @@ function opening(): void {
   window.setTimeout(done, 2300);
 }
 
+// left open overnight: the new day gets its own plan. In a session only the screen lock is taken back.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (shown === 'session') { void keepAwake(true); return; }
+  if (shown === 'quiz' || drawnOn === today()) return;
+  pilot();
+  render();
+});
+
 opening();
 if (!location.hash) location.replace(state.profile ? '#/home' : '#/quiz');
+if (route()[0] !== 'session') pilot();
 view();
 if (!state.profile && route()[0] !== 'quiz') go('quiz');
 
 void refreshBook();
+// the log lives only here: ask the browser not to clear it when space runs low
+if (state.profile && 'storage' in navigator) void navigator.storage.persist().catch(() => false);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   addEventListener('load', () => { void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`); });

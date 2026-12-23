@@ -3,6 +3,7 @@
    techniques on the last set from the intermediate level (rung 9), and a block that ends in a deload (rung 10).
    Pure: the same answers always give the same program. */
 import { byMuscle, EXERCISES, exerciseById, MUSCLES, type Equipment, type Exercise, type Muscle, type Technique } from '../data/exercises.ts';
+import { addDays } from './dates.ts';
 import { PAIN_NAMES, type Goal, type Level, type Pain, type Profile } from './profile.ts';
 
 export type Role = 'primary' | 'secondary' | 'isolation';
@@ -100,10 +101,21 @@ const PAIN_AVOID: Record<Pain, string[]> = {
   hip: ['deadlift', 'bulgarian', 'db_lunge', 'bb_lunge'],
 };
 
-type Limits = Pick<Profile, 'equipment' | 'noAxial' | 'kneeSensitive' | 'avoid' | 'pain'>;
+type Limits = Pick<Profile, 'equipment' | 'noAxial' | 'kneeSensitive' | 'avoid' | 'pain' | 'weightKg' | 'level'>;
 
-/** Why an exercise does not suit the answers, or an empty string when it does. */
-export function whyNot(e: Exercise, p: Limits): string {
+/** From this body weight up, the lifts that move the whole body start too heavy for almost anyone. */
+const HEAVY = 100;
+const WHOLE_BODY = ['pull_up', 'chin_up', 'dip', 'ghr', 'nordic', 'hanging_leg_raise'];
+
+/** Too heavy to start with: chapter 4 sends whoever cannot do pull-ups yet to the machine. Without machines or cables
+ *  there is nothing lighter to send them to, so it stays. */
+export function tooHeavy(e: Exercise, p: Limits): boolean {
+  if (!p.equipment.includes('machine') && !p.equipment.includes('cable')) return false;
+  return p.weightKg >= HEAVY ? WHOLE_BODY.includes(e.id) : p.level === 'beginner' && (e.id === 'pull_up' || e.id === 'chin_up');
+}
+
+/** Equipment, dislikes, joints and pain: what no training log can change. */
+export function ruledOut(e: Exercise, p: Limits): string {
   const have = new Set<Equipment>([...p.equipment, 'bodyweight']);
   if (!e.equipment.every((q) => have.has(q))) return 'nu ai echipamentul';
   if (p.avoid.includes(e.id)) return 'nu îl vrei în program';
@@ -112,6 +124,9 @@ export function whyNot(e: Exercise, p: Limits): string {
   const pain = p.pain.find((x) => PAIN_AVOID[x].includes(e.id));
   return pain ? `durere: ${PAIN_NAMES[pain].toLowerCase()}` : '';
 }
+
+/** Why an exercise does not suit the answers, or an empty string when it does. */
+export const whyNot = (e: Exercise, p: Limits): string => ruledOut(e, p) || (tooHeavy(e, p) ? 'prea greu deocamdată la greutatea ta' : '');
 
 export const usable = (e: Exercise, p: Limits): boolean => whyNot(e, p) === '';
 
@@ -146,6 +161,8 @@ export interface PlannedExercise extends Prescription {
   /** Agonist–antagonist pair: done back to back, 30–60 s between (rung 8). */
   superset: string | null;
   book?: BookLine;
+  /** Sets on top of the program's own, or under them: a weak point, or the autopilot after a stall. */
+  shift?: number;
 }
 
 export interface SessionPlan {
@@ -262,7 +279,7 @@ export function generate(p: Profile, swaps: Record<string, string> = {}): Progra
       const swapped = swaps[slotKey];
       const swapEx = swapped ? exerciseById(swapped) : undefined;
       // a swap saved for another movement (an older template) does not carry over
-      const fits = swapEx && usable(swapEx, p) && (slot.options.includes(swapEx.id) || swapEx.pattern === exerciseById(pick.id)?.pattern);
+      const fits = swapEx && !ruledOut(swapEx, p) && (slot.options.includes(swapEx.id) || swapEx.pattern === exerciseById(pick.id)?.pattern);
       const id = swapEx && fits ? swapEx.id : pick.id;
       used.add(id);
       const e = exerciseById(id)!;
@@ -360,6 +377,9 @@ export function weekOf(start: string, today: string, blockWeeks: number): WeekPl
   const label = deload ? 'Săptămână de descărcare' : week === 1 ? 'Săptămâna de intrare' : week === blockWeeks - 1 ? 'Săptămâna de vârf' : 'Construcție';
   return { week, block, deload, label };
 }
+
+/** The first day of the block `today` falls in. */
+export const blockStart = (start: string, today: string, blockWeeks: number) => addDays(start, (weekOf(start, today, blockWeeks).block - 1) * blockWeeks * 7);
 
 /** An RPE as printed, two points lower: "~7-8" becomes "~5-6". */
 const easier = (rpe: string) => rpe.replace(/\d+/g, (d) => String(Number(d) - 2));

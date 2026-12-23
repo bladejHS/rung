@@ -1,9 +1,9 @@
 /* The twenty programs of chapter 15: the list with its filters, each program with its printed tables, and following one. */
 import { exerciseById } from '../data/exercises.ts';
 import type { BookDay, BookProgram, BookRow } from '../logic/book.ts';
+import { follow } from '../logic/autopilot.ts';
 import { bookWeekdays, choices, dayName, goalName, isShort, levelName, programByNumber, recommend, show, slotOf, splitName } from '../logic/bookprogram.ts';
 import { TECHNIQUE_NAMES } from '../logic/generator.ts';
-import { mondayOf } from '../logic/body.ts';
 import { chapterRef, lockHtml } from './book.ts';
 import { commit, DAY_SHORT, esc, go, hero, library, render, state, toast, today } from './core.ts';
 
@@ -37,7 +37,7 @@ export function programsHtml(): string {
   const list = pack.programs.filter(fits);
   return `${hero('hero', chapterRef(15), 'Programele din carte', 'Toate cele 20, cu fiecare rând din tabel: serii, repetări, RPE, pauze și înlocuiri.')}
   <div class="pad">
-    ${first ? `<a class="card bookprogs rise" href="#/bp/${first.n}"><span class="kicker">Potrivit cu răspunsurile tale</span><h2>Programul ${first.n}: ${esc(splitName(first))}</h2><p class="hint">${p.days} zile, ${levelName(first).toLowerCase()}, ${show(first.time)} de minute${best[1] ? `. Alternativa: programul ${best[1]}` : ''}.</p></a>` : ''}
+    ${first ? `<a class="card bookprogs rise" href="#/bp/${first.n}"><span class="kicker">${state.auto.program ? 'Ales de aplicație, după răspunsurile tale' : 'Potrivit cu răspunsurile tale'}</span><h2>Programul ${first.n}: ${esc(splitName(first))}</h2><p class="hint">${p.days} zile, ${levelName(first).toLowerCase()}, ${show(first.time)} de minute${best[1] ? `. Alternativa: programul ${best[1]}` : ''}.</p></a>` : ''}
     <div class="filters rise"><span class="label">Zile pe săptămână</span><div class="seg">${chip('days', '0', 'Toate', !filter.days)}${[2, 3, 4, 5, 6].map((n) => chip('days', String(n), String(n), filter.days === n)).join('')}</div>
       <span class="label">Nivel și durată</span><div class="seg">${chip('level', 'beginner', 'Începător', filter.level === 'beginner')}${chip('level', 'more', 'Intermediar și avansat', filter.level === 'more')}${chip('short', 'da', '45–60 min', filter.short === 'da')}${chip('short', 'nu', '60–90 min', filter.short === 'nu')}</div></div>
     ${list.map((b) => programCard(b, b.n === active ? 'activ' : best.includes(b.n) ? 'potrivit' : '')).join('') || '<p class="hint center">Niciun program cu filtrele acestea.</p>'}</div>`;
@@ -73,7 +73,7 @@ function dayHtml(b: BookProgram, d: BookDay, i: number): string {
       ${r.tech ? `<p class="tech">Ultima serie: ${esc(TECH[r.tech]?.ro ?? r.tech)}</p>` : ''}
       <p class="subs">Înlocuiri: ${esc(nameOf(r.s1id, r.s1))} sau ${esc(nameOf(r.s2id, r.s2))}</p>
       ${r.printed ? `<p class="hint">În carte, la prima înlocuire e tipărit „${esc(r.printed)}”, o greșeală de tipar: grupa de mușchi e alta.</p>` : ''}
-      ${m?.swapped ? `<p class="mine">La tine: ${esc(m.e.name)} (${esc(m.swapped)})</p>` : ''}</li>`;
+      ${m?.skip ? `<p class="mine">La tine: ${esc(m.swapped)}</p>` : m?.swapped ? `<p class="mine">La tine: ${esc(m.e.name)} (${esc(m.swapped)})</p>` : ''}</li>`;
   }).join('');
   const rest = d.rest === '0' ? '' : `<p class="restday">${d.rest === '1' ? 'O zi de pauză' : `${show(d.rest)} zile de pauză`}</p>`;
   return `<section class="card bday rise"><span class="kicker">Ziua ${i + 1} · ${esc(d.name.replace(/ \(.+\)$/, ''))}</span><h2>${esc(name)}</h2><p class="hint">${show(d.time)} min${focus ? ` · ${esc(focus)}` : ''} · încălzire generală: 5 min cardio ușor și întinderi dinamice</p>
@@ -88,8 +88,8 @@ export function bookProgramHtml(arg: string): string {
   const active = state.book?.n === b.n;
   return `${hero('hero', `Programul ${b.n} · ${levelName(b)}`, splitName(b), `${goalName(b)} · ${show(b.time)} de minute`)}
   <div class="pad">
-    ${active ? '<p class="coach rise">Acesta e programul tău activ. Îl găsești în Azi și în Program.</p><div class="btns rise"><a class="primary" href="#/program">Vezi săptămâna</a><button class="ghost" data-unfollow>Revino la programul aplicației</button></div>'
-      : `<button class="primary wide rise" data-follow="${b.n}">Urmează programul</button>`}
+    ${active ? `<p class="coach rise">Acesta e programul tău, ales de ${state.auto.program ? 'aplicație după răspunsurile din chestionar' : 'tine'}. Îl găsești în Azi și în Program.</p><div class="btns rise"><a class="primary" href="#/program">Vezi săptămâna</a>${state.auto.program ? '' : '<button class="ghost" data-letpick>Lasă aplicația să aleagă</button>'}</div>`
+      : `<button class="primary wide rise" data-follow="${b.n}">Urmează programul</button>${state.auto.program ? '<p class="hint rise">Aplicația a ales alt program, după răspunsurile tale. Dacă îl pornești pe acesta, rămâi pe el până îi dai voie să aleagă din nou.</p>' : ''}`}
     <details class="card rise"><summary><b>Cum se citește</b></summary><ul class="bpoints">
       <li>RPE are două numere: primul e pentru toate seriile în afară de ultima, al doilea e pentru ultima.</li>
       <li>Tehnica scrisă la un exercițiu se face doar pe ultima serie.</li>
@@ -114,17 +114,9 @@ export function submitFollow(form: HTMLFormElement): void {
   if (!b) return;
   const days = new FormData(form).getAll('day').map(Number).filter((d) => d >= 0 && d <= 6).sort((x, y) => x - y);
   if (days.length !== b.days.length) { toast(`Alege exact ${b.days.length} zile.`); return; }
-  state.book = { n: b.n, weekdays: days };
-  state.start = mondayOf(today());
+  follow(state, { n: b.n, weekdays: days }, today());
+  state.auto.program = false;
   commit();
   toast(`Urmezi programul ${b.n} din carte.`);
   go('program');
-}
-
-export function unfollow(): void {
-  state.book = null;
-  state.start = mondayOf(today());
-  commit();
-  toast('Ai revenit la programul construit de aplicație.');
-  render();
 }

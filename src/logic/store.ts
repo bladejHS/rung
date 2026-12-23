@@ -1,10 +1,12 @@
-/* What the app keeps on the phone: the answers, the log, the body data. One key in localStorage; nothing leaves the
-   device. Parsing guards every field, so a damaged or foreign file cannot break the app. */
+/* What the app keeps on the phone: the answers, the log, what the autopilot decided. One key in localStorage; nothing
+   leaves the device. Parsing guards every field, so a damaged or foreign file cannot break the app. */
+import { CHANGE_KINDS, freshAuto, type Auto, type Change } from './autopilot.ts';
 import type { SetLog } from './progress.ts';
 import { blankProfile, type Profile } from './profile.ts';
 
 export interface ExerciseLog { exerciseId: string; sets: SetLog[] }
-export interface SessionLog { sessionId: string; date: string; week: number; block: number; entries: ExerciseLog[]; done: boolean; note: string }
+/** `light`: done in a deload, with weights that say nothing about strength. */
+export interface SessionLog { sessionId: string; date: string; week: number; block: number; entries: ExerciseLog[]; done: boolean; light: boolean; note: string }
 
 export interface State {
   v: 1;
@@ -13,9 +15,9 @@ export interface State {
   start: string;
   swaps: Record<string, string>;
   logs: Record<string, SessionLog>;
-  weights: Record<string, number>;
-  waist: Record<string, number>;
   sleep: Record<string, number>;
+  /** Minutes of cardio done, by day. */
+  cardio: Record<string, number>;
   /** Deload signs ticked, by the Monday of their week. */
   signs: Record<string, number[]>;
   read: string[];
@@ -25,11 +27,12 @@ export interface State {
   early: { from: string; until: string; start: string } | null;
   /** The book program being followed: its number and its weekdays (0 = Monday). The table itself is not kept here. */
   book: { n: number; weekdays: number[] } | null;
+  auto: Auto;
 }
 
 export const KEY = 'rung:v1';
 
-export const emptyState = (): State => ({ v: 1, profile: null, start: '', swaps: {}, logs: {}, weights: {}, waist: {}, sleep: {}, signs: {}, read: [], photoDates: [], backedUp: '', early: null, book: null });
+export const emptyState = (): State => ({ v: 1, profile: null, start: '', swaps: {}, logs: {}, sleep: {}, cardio: {}, signs: {}, read: [], photoDates: [], backedUp: '', early: null, book: null, auto: freshAuto() });
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -60,7 +63,7 @@ function parseLogs(v: unknown): Record<string, SessionLog> {
   for (const [k, x] of Object.entries(v)) {
     if (!isRecord(x)) continue;
     const entries = Array.isArray(x['entries']) ? x['entries'].filter(isRecord).map((e) => ({ exerciseId: str(e['exerciseId']), sets: parseSets(e['sets']) })) : [];
-    out[k] = { sessionId: str(x['sessionId']), date: str(x['date']), week: num(x['week'], 1), block: num(x['block'], 1), entries, done: x['done'] === true, note: str(x['note']) };
+    out[k] = { sessionId: str(x['sessionId']), date: str(x['date']), week: num(x['week'], 1), block: num(x['block'], 1), entries, done: x['done'] === true, light: x['light'] === true, note: str(x['note']) };
   }
   return out;
 }
@@ -76,14 +79,13 @@ function parseProfile(v: unknown): Profile | null {
   const oneOf = <T extends string>(list: readonly T[]) => (x: unknown): x is T => typeof x === 'string' && list.some((y) => y === x);
   const listOf = <T extends string>(list: readonly T[]) => (x: unknown): x is T[] => Array.isArray(x) && x.every(oneOf(list));
   return {
-    name: pick('name', isStr), why: pick('why', isStr), sex: pick('sex', oneOf(['m', 'f'])), age: pick('age', isNum), heightCm: pick('heightCm', isNum), weightKg: pick('weightKg', isNum),
-    bf: isNum(v['bf']) ? v['bf'] : null, level: pick('level', oneOf(['beginner', 'intermediate', 'advanced'])), goal: pick('goal', oneOf(['fatloss', 'recomp', 'muscle', 'strength'])),
+    name: pick('name', isStr), why: pick('why', isStr), weightKg: pick('weightKg', isNum), level: pick('level', oneOf(['beginner', 'intermediate', 'advanced'])), goal: pick('goal', oneOf(['fatloss', 'muscle', 'strength'])),
     days: pick('days', isNum), weekdays: pick('weekdays', isNumList), minutes: pick('minutes', isNum),
     equipment: pick('equipment', listOf(['barbell', 'db', 'cable', 'machine', 'bodyweight', 'pullup', 'bench'])), dbMax: pick('dbMax', isNum),
     kneeSensitive: pick('kneeSensitive', isBool), noAxial: pick('noAxial', isBool), pain: pick('pain', listOf(['shoulder', 'elbow', 'lowback', 'knee', 'hip'])),
     avoid: strList(v['avoid']), weak: pick('weak', listOf(['chest', 'back', 'sideDelts', 'rearDelts', 'quads', 'hamstrings', 'glutes', 'calves', 'biceps', 'triceps', 'abs', 'traps'])),
     cardio: pick('cardio', listOf(['bike', 'rower', 'incline', 'elliptical', 'airbike', 'swim', 'walk'])), sleepH: pick('sleepH', isNum),
-    job: pick('job', oneOf(['desk', 'light', 'standing', 'physical'])), slow: pick('slow', isBool), goalKg: isNum(v['goalKg']) ? v['goalKg'] : null,
+    job: pick('job', oneOf(['desk', 'light', 'standing', 'physical'])),
   };
 }
 
@@ -103,12 +105,29 @@ function parseBook(v: unknown): State['book'] {
   return n >= 1 && n <= 20 ? { n, weekdays: numList(v['weekdays']).filter((d) => d >= 0 && d <= 6) } : null;
 }
 
+/** An older save has no autopilot: a program it was already following was picked by the user, and stays. */
+function parseAuto(v: unknown, book: State['book']): Auto {
+  const auto = freshAuto();
+  if (!isRecord(v)) return { ...auto, program: !book };
+  const sets = isRecord(v['sets']) ? v['sets'] : {};
+  for (const [slot, x] of Object.entries(sets)) if (isRecord(x) && num(x['by'], 0)) auto.sets[slot] = { by: Math.sign(num(x['by'], 0)), until: str(x['until']) };
+  const list = Array.isArray(v['changes']) ? v['changes'].filter(isRecord) : [];
+  const changes = list.flatMap((c): Change[] => {
+    const kind = CHANGE_KINDS.find((k) => k === c['kind']);
+    return kind && str(c['id']) && str(c['date']) ? [{ id: str(c['id']), date: str(c['date']), kind, slot: str(c['slot']), text: str(c['text']), why: str(c['why']), before: str(c['before']), undone: c['undone'] === true }] : [];
+  });
+  return { ...auto, program: v['program'] !== false, block: str(v['block']), since: str(v['since']), changes };
+}
+
 export function parseState(raw: unknown): State {
   if (!isRecord(raw)) throw new Error('Fișierul nu este un backup RUNG.');
+  const book = parseBook(raw['book']), profile = parseProfile(raw['profile']);
+  // an older save kept weigh-ins: the last one is the body weight now
+  const kg = Object.entries(numMap(raw['weights'])).sort(([a], [b]) => a.localeCompare(b)).at(-1)?.[1];
   return {
-    v: 1, profile: parseProfile(raw['profile']), start: str(raw['start']), swaps: strMap(raw['swaps']), logs: parseLogs(raw['logs']),
-    weights: numMap(raw['weights']), waist: numMap(raw['waist']), sleep: numMap(raw['sleep']), signs: parseSigns(raw['signs']),
-    read: strList(raw['read']), photoDates: strList(raw['photoDates']), backedUp: str(raw['backedUp']), early: parseEarly(raw['early']), book: parseBook(raw['book']),
+    v: 1, profile: profile && kg ? { ...profile, weightKg: kg } : profile, start: str(raw['start']), swaps: strMap(raw['swaps']), logs: parseLogs(raw['logs']),
+    sleep: numMap(raw['sleep']), cardio: numMap(raw['cardio']), signs: parseSigns(raw['signs']),
+    read: strList(raw['read']), photoDates: strList(raw['photoDates']), backedUp: str(raw['backedUp']), early: parseEarly(raw['early']), book, auto: parseAuto(raw['auto'], book),
   };
 }
 

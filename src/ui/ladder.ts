@@ -29,12 +29,13 @@ export function rungHtml(id: string): string {
     <ol class="points">${r.points.map((p, j) => `<li class="rise" style="--i:${j}">${esc(p)}</li>`).join('')}</ol>
     <section class="card app-does rise"><span class="kicker">Ce face aplicația pentru tine</span><p>${esc(r.app)}</p></section>
     ${chapterLink(chapterOf(r), 'Capitolul întreg, punct cu punct')}
-    <button class="${isRead(r.id) ? 'ghost' : 'primary'} wide" data-read="${r.id}">${isRead(r.id) ? 'Parcursă ✓' : 'Am parcurs treapta'}</button>
     <div class="pager">${prev ? `<a href="#/rung/${prev.id}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="#/rung/${next.id}">${esc(next.title)} →</a>` : '<span></span>'}</div>
   </div>`;
 }
 
-export function toggleRead(id: string): void {
-  state.read = isRead(id) ? state.read.filter((x) => x !== id) : [...state.read, id];
+/** A step counts as read once it is opened. */
+export function markRead(id: string): void {
+  if (isRead(id) || !ALL_STEPS.some((s) => s.id === id)) return;
+  state.read = [...state.read, id];
   commit();
 }

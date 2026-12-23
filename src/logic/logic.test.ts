@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { EXERCISES, exerciseById, MUSCLES, type Muscle } from '../data/exercises.ts';
 import { forWeek, generate, pickSplit, prescribe, sessionMinutes, usable, volumeTargets, warmupSets, weekOf } from './generator.ts';
 import { blankProfile, defaultWeekdays, type Level, type Profile } from './profile.ts';
-import { bestE1rm, correctSet, e1rm, maxTests, plateau, suggestNext, weeksInUse } from './progress.ts';
-import { earlyDeload, scenario, weeklyAverages, weeklyRate } from './body.ts';
-import { fiber, maintenance, protein, targets } from './nutrition.ts';
-import { parseState } from './store.ts';
+import { addDays } from './dates.ts';
+import { bestE1rm, correctSet, e1rm, easeOff, historyOf, lastDone, loadOf, maxTests, plateau, stallCause, suggestNext, weeksInUse, type StallFacts } from './progress.ts';
+import { earlyDeload, falling, measuredSigns, nightsNow, SLEEPLESS, WEAKER } from './recovery.ts';
+import { parseState, type SessionLog } from './store.ts';
 
 const big: Profile = {
-  ...blankProfile(), sex: 'm', age: 23, heightCm: 200, weightKg: 134, bf: 32, level: 'beginner', goal: 'fatloss', days: 4, weekdays: defaultWeekdays(4),
+  ...blankProfile(), weightKg: 120, level: 'beginner', goal: 'fatloss', days: 4, weekdays: defaultWeekdays(4),
   minutes: 75, dbMax: 30, kneeSensitive: true, noAxial: true, avoid: ['bench', 'skull_crusher'], job: 'desk',
 };
 
@@ -146,6 +146,33 @@ test('double progression, RPE overshoot and the dumbbell ceiling', () => {
   assert.equal(suggestNext(lp, rx, undefined, 30).kg, null);
 });
 
+const span = (lo: number, hi: number): [number, number] => [lo, hi];
+
+test('other reps than last time: the weight comes from the estimated 1RM', () => {
+  const lp = exerciseById('leg_press')!, row = exerciseById('db_row')!;
+  const rx = (lo: number, hi: number) => ({ ...prescribe(lp, 'primary', 'muscle', 'intermediate'), reps: span(lo, hi), lastRpe: 8 });
+  const sets = (kg: number, reps: number, rpe: number | null = 8) => [1, 2, 3].map(() => ({ kg, reps, rpe }));
+  const lighter = suggestNext(lp, rx(8, 10), sets(100, 4), 30), heavier = suggestNext(lp, rx(3, 5), sets(100, 10), 30);
+  assert.deepEqual([lighter.kg, lighter.reps], [90, '8–10']);
+  assert.match(lighter.note, /4 repetări.*90 kg/);
+  assert.equal(heavier.kg, 115);
+  assert.equal(suggestNext(lp, rx(8, 10), sets(100, 7), 30).kg, 100, 'one rep short is still the same weight');
+  assert.equal(suggestNext(row, rx(3, 5), sets(30, 10), 30).kg, 30, 'there is no heavier dumbbell');
+  assert.equal(easeOff(lp, rx(8, 10), sets(100, 4), { weightKg: 120, dbMax: 30 }, 'x').kg, 80);
+});
+
+test('the same lift on two days with different reps: each day goes on from its own', () => {
+  const log = (sessionId: string, date: string, kg: number, reps: number) => ({ sessionId, date, week: 1, block: 1, done: true, light: false, note: '', entries: [{ exerciseId: 'leg_press', sets: [{ kg, reps, rpe: 8 }] }] });
+  const day = (id: string, reps: [number, number]) => { const s = generate(big).sessions[0]!; return { ...s, id, exercises: [{ ...s.exercises[0]!, exerciseId: 'leg_press', reps }] }; };
+  const sessions = [day('A', [6, 8]), day('B', [3, 5])], x = { exerciseId: 'leg_press', reps: span(6, 8) };
+  const logs = [log('A', '2027-01-05', 90, 7), log('B', '2027-01-08', 110, 4)];
+  assert.equal(lastDone(x, logs, sessions, '2027-01-12')?.date, '2027-01-05');
+  assert.equal(lastDone({ ...x, reps: [3, 5] }, logs, sessions, '2027-01-12')?.date, '2027-01-08');
+  assert.equal(lastDone({ ...x, reps: [10, 12] }, logs, sessions, '2027-01-12')?.date, '2027-01-08', 'never done with these reps: the latest');
+  assert.equal(lastDone(x, [log('A', '2026-11-05', 90, 7), log('B', '2027-01-08', 110, 4)], sessions, '2027-01-12')?.date, '2027-01-08', 'too long ago to count');
+  assert.equal(lastDone(x, logs, sessions, '2027-01-05'), undefined);
+});
+
 test('the RPE of a set moves the weight of the next one', () => {
   const press = exerciseById('leg_press')!, curl = exerciseById('db_curl')!;
   assert.equal(correctSet(press, 100, 8, 7, 30), null, 'one point off is still on target');
@@ -158,6 +185,24 @@ test('the RPE of a set moves the weight of the next one', () => {
   assert.match(small?.note ?? '', /repetări în plus/);
   assert.ok((correctSet(curl, 10, 10, 8, 30)?.kg ?? 0) < 10);
   assert.equal(correctSet(curl, 30, 6, 8, 30)?.kg, 30, 'the heaviest dumbbell at hand');
+});
+
+test('the assisted machine counts backwards: fewer kg of help is progress', () => {
+  const pull = exerciseById('assisted_pull')!, free = exerciseById('pull_up')!, bench = exerciseById('bench')!;
+  const rx = prescribe(pull, 'primary', 'muscle', 'beginner'), [lo, hi] = rx.reps;
+  const sets = (kg: number, reps: number, rpe: number | null = null) => [1, 2, 3].map(() => ({ kg, reps, rpe }));
+  assert.equal(suggestNext(pull, rx, sets(40, hi), 30).kg, 35);
+  assert.equal(suggestNext(pull, rx, sets(40, lo, rx.lastRpe - 2), 30).kg, 35);
+  assert.equal(suggestNext(pull, rx, sets(40, lo, 10), 30).kg, rx.lastRpe < 9 ? 45 : 40);
+  assert.match(suggestNext(pull, rx, sets(5, hi), 30).note, /libere/);
+  assert.equal(correctSet(pull, 40, 10, 8, 30)?.kg, 50, 'too hard: more help');
+  assert.equal(correctSet(pull, 40, 6.5, 8, 30)?.kg, 35, 'too easy: less help');
+  assert.equal(correctSet(free, 0, 10, 8, 30), null, 'nothing to take off the body');
+  assert.equal(correctSet(free, 0, 6.5, 8, 30)?.kg, 2.5);
+  assert.deepEqual([loadOf(pull, 40, 120), loadOf(free, 5, 100), loadOf(bench, 60, 120)], [80, 105, 60]);
+  const log = [45, 40, 35, 30].map((kg) => ({ sets: sets(kg, 8) }));
+  const lifted = log.map((h) => bestE1rm(h.sets.map((s) => ({ ...s, kg: loadOf(pull, s.kg, 120) }))));
+  assert.deepEqual([...lifted].sort((a, b) => a - b), lifted, 'less help counts as more weight');
 });
 
 test('the two 1RM tests climb from the empty bar', () => {
@@ -181,43 +226,74 @@ test('estimated 1RM and plateau', () => {
   assert.equal(e1rm(100, 5, 8), 123.3);
   assert.equal(bestE1rm([{ kg: 100, reps: 5, rpe: null }, { kg: 90, reps: 10, rpe: null }]), 120);
   const h = (d: string, kg: number) => ({ date: d, sets: [{ kg, reps: 8, rpe: 8 }] });
-  assert.ok(plateau([h('2027-01-01', 100), h('2027-01-08', 100), h('2027-01-15', 100), h('2027-01-22', 99)]));
-  assert.ok(!plateau([h('2027-01-01', 100), h('2027-01-08', 100), h('2027-01-15', 102), h('2027-01-22', 99)]));
+  // one session a week, the last one on the 47th day
+  const weeks = (list: number[]) => list.map((kg, i) => h(addDays('2027-01-01', i * 7), kg)), day = addDays('2027-01-01', 47);
+  assert.ok(plateau(weeks([100, 100, 100, 100, 99, 100, 100]), day, 4));
+  assert.ok(!plateau(weeks([100, 100, 100, 100, 101, 102, 103]), day, 4));
+  assert.ok(!plateau(weeks([100, 100, 100, 100, 99, 100, 100]), day, 8), 'for the higher levels it is too early to tell');
+  assert.ok(!plateau(weeks([100, 108, 100, 102, 104, 105, 106]), day, 4), 'one exceptional day is not the new normal');
+  assert.ok(!plateau(weeks([100, 100, 100, 100]), day, 4), 'two sessions in four weeks say nothing');
 });
 
-test('weekly averages, rate and the scenarios of Table 3.4', () => {
-  const w = weeklyAverages({ '2027-01-04': 134, '2027-01-06': 133.6, '2027-01-11': 133, '2027-01-13': 132.6, '2027-01-18': 132 });
-  assert.equal(w.length, 2, 'a week with one weigh-in is left out');
-  assert.equal(weeklyRate(w), -0.75);
-  assert.equal(scenario(-0.7, 2, -2)?.n, 2);
-  assert.equal(scenario(-1.4, -5, -1)?.n, 5);
-  assert.equal(scenario(0.1, 4, -0.5)?.n, 3);
-  assert.equal(scenario(0.8, 3, 2)?.n, 4);
-  assert.equal(scenario(0.3, 3, null)?.n, 1);
-  assert.equal(scenario(null, 3, null), null);
+test('a stalled lift: volume goes up only after consistency, recovery and effort', () => {
+  const fine: StallFacts = { done: 15, planned: 16, sleep: 7.6, signs: 0, rpe: 8, target: 8 };
+  assert.equal(stallCause(fine), 'volume');
+  assert.equal(stallCause({ ...fine, done: 9, sleep: 5, rpe: 5 }), 'consistency');
+  assert.equal(stallCause({ ...fine, sleep: 6.4, rpe: 5 }), 'recovery');
+  assert.equal(stallCause({ ...fine, signs: 2 }), 'recovery');
+  assert.equal(stallCause({ ...fine, rpe: 6.5 }), 'effort');
+  assert.equal(stallCause({ ...fine, rpe: 7 }), 'volume', 'one point off is still on target');
+  assert.equal(stallCause({ ...fine, sleep: null, rpe: null }), 'volume', 'nothing logged is not a no');
 });
 
-test('nutrition from chapter 14', () => {
-  assert.equal(maintenance(big), Math.round((10 * 134 + 6.25 * 200 - 5 * 23 + 5) * 1.35));
-  const pr = protein(big);
-  assert.equal(pr.onKg, 107.2, 'high body fat: protein on the weight at 15% with the same lean mass');
-  assert.equal(pr.g, 235);
-  assert.equal(protein({ ...big, goalKg: 110 }).onKg, 110);
-  const t = targets(big);
-  assert.equal(t.kcal, Math.round(maintenance(big) * 0.8), 'a 1% rate at 134 kg asks for more than 20%: held at 20%');
-  const slow = targets({ ...big, slow: true });
-  assert.equal(slow.maintenance, 2976);
-  assert.equal(slow.kcal, 2381, 'the same number NUTRIX gives');
-  assert.ok(Math.abs(t.p * 4 + t.c * 4 + t.f * 9 - t.kcal) < 10);
-  assert.deepEqual(fiber(250), [30, 40]);
+const log = (date: string, kg: number, reps = 8, more: Partial<SessionLog> = {}): SessionLog => ({
+  sessionId: 'UP1', date, week: 1, block: 1, done: true, light: false, note: '', entries: [{ exerciseId: 'leg_press', sets: [1, 2, 3].map(() => ({ kg, reps, rpe: 8 })) }], ...more,
 });
 
-test('a backup is parsed field by field', () => {
-  const s = parseState({ profile: { ...big, sex: 'x', weak: ['chest', 'nope'] }, weights: { '2027-01-01': 134, bad: 'x' }, logs: { a: { sessionId: 'UP1', entries: [{ exerciseId: 'leg_press', sets: [{ kg: 100, reps: 8 }] }] } } });
-  assert.equal(s.profile?.sex, 'm');
+test('a deload is light on purpose: it stays out of the history, and the weight goes back to the last normal session', () => {
+  const lp = exerciseById('leg_press')!, rx = prescribe(lp, 'primary', 'muscle', 'beginner');
+  const logs = [log('2027-01-04', 100), log('2027-01-11', 105), log('2027-01-18', 95, 8, { light: true })];
+  const h = historyOf(lp, logs, 120);
+  assert.deepEqual(h.map((d) => d.date), ['2027-01-04', '2027-01-11']);
+  assert.equal(historyOf(lp, logs, 120, '2027-01-04').length, 1);
+  const me = { weightKg: 120, dbMax: 30 };
+  assert.equal(easeOff(lp, rx, h[1]!.sets, me, 'Descărcare').kg, 95);
+  const curl = exerciseById('db_curl')!, light = easeOff(curl, rx, [{ kg: 8, reps: 12, rpe: 8 }], me, 'x');
+  assert.equal(light.kg, 8, 'one dumbbell less would take off a quarter: fewer reps instead');
+  assert.match(light.note, /mai puțin/);
+  assert.equal(easeOff(exerciseById('assisted_pull')!, rx, [{ kg: 40, reps: 8, rpe: 8 }], me, 'x').kg, 50, 'a deload on the assisted machine is more help');
+  assert.equal(easeOff(exerciseById('pull_up')!, rx, [{ kg: 0, reps: 8, rpe: 8 }], me, 'x').kg, null);
+  const fours = easeOff(lp, { ...rx, reps: [10, 12] }, [{ kg: 100, reps: 4, rpe: 8 }], me, 'Descărcare');
+  assert.match(fours.note, /10% sub cele 85 kg/, 'far from these reps: a tenth off the estimate, not off last time');
+  assert.equal(fours.kg, 75);
+});
+
+test('the log shows two deload signs by itself', () => {
+  const h = (list: number[]) => list.map((kg, i) => ({ date: `2027-01-0${i + 1}`, sets: [{ kg, reps: 8, rpe: 8 }] }));
+  assert.ok(falling(h([100, 100, 94, 92])));
+  assert.ok(!falling(h([100, 100, 94, 98])), 'one poor day is not a trend');
+  assert.ok(!falling(h([100, 94, 92])));
+  const nights = (v: number, from = 4) => Object.fromEntries([0, 1, 2].map((i) => [`2027-01-0${from + i}`, v]));
+  assert.equal(nightsNow(nights(5), '2027-01-07'), 5);
+  assert.equal(nightsNow(nights(5), '2027-01-20'), null, 'old nights say nothing about today');
+  const weak = h([100, 100, 94, 92]), fine = h([100, 100, 102, 104]);
+  assert.deepEqual(measuredSigns([weak, weak], nights(5), '2027-01-07'), [WEAKER, SLEEPLESS]);
+  assert.deepEqual(measuredSigns([weak, fine], nights(6.5), '2027-01-07'), []);
+});
+
+test('a backup is parsed field by field, and what the app no longer keeps is dropped', () => {
+  const s = parseState({ profile: { ...big, goal: 'recomp', heightCm: 185, weak: ['chest', 'nope'] }, weights: { '2027-01-08': 117.4, '2027-01-01': 120 }, cardio: { '2027-01-01': 40, bad: 'x' }, logs: { a: { sessionId: 'UP1', entries: [{ exerciseId: 'leg_press', sets: [{ kg: 100, reps: 8 }] }] } } });
+  assert.equal(s.profile?.goal, 'muscle');
+  assert.ok(!('heightCm' in (s.profile ?? {})) && !('weights' in s));
+  assert.equal(s.profile?.weightKg, 117.4, 'the last weigh-in of an older save');
   assert.deepEqual(s.profile?.weak, []);
-  assert.deepEqual(s.weights, { '2027-01-01': 134 });
+  assert.deepEqual(s.cardio, { '2027-01-01': 40 });
   assert.equal(s.logs['a']?.entries[0]?.sets[0]?.rpe, null);
+  assert.equal(s.logs['a']?.light, false);
+  assert.deepEqual(s.auto, { program: true, sets: {}, block: '', since: '', changes: [] });
+  assert.equal(parseState({ book: { n: 7 } }).auto.program, false, 'an older save that follows a program picked it by hand');
+  assert.deepEqual(parseState({ auto: { program: true, sets: { a: { by: 1, until: '' }, b: { by: 'x' } }, changes: [{ id: '1', date: '2027-01-01', kind: 'sets' }, { id: '2', date: '2027-01-01', kind: 'zz' }] } }).auto,
+    { program: true, sets: { a: { by: 1, until: '' } }, block: '', since: '', changes: [{ id: '1', date: '2027-01-01', kind: 'sets', slot: '', text: '', why: '', before: '', undone: false }] });
   assert.equal(s.profile?.why, '');
   assert.equal(s.early, null);
   assert.deepEqual(parseState({ early: { from: '2026-12-22', until: '2026-12-27', start: '2026-11-30' } }).early, { from: '2026-12-22', until: '2026-12-27', start: '2026-11-30' });

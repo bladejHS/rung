@@ -22,20 +22,18 @@ export const RAILS: Rung[] = [
       'Băile de gheață după antrenament, mai lungi de 5–10 minute, frânează creșterea. Sauna, masajul și rolul au dovezi slabe.',
       'Durerea: fără catastrofe, cu răbdare. Găsești un punct nou de intrare (alt exercițiu, mai puțină greutate, o amplitudine fără durere) și urci treptat înapoi.',
     ],
-    app: 'Încălzirea, pauzele de descărcare, verificarea semnalelor și protocolul de durere sunt în Recuperare. Programul se potrivește cu timpul pe care îl ai.',
+    app: 'Aplicația citește singură din jurnal forța în scădere și nopțile scurte. Când două semne apar deodată, descărcarea pornește fără să o ceri. O zi ratată se mută singură, iar după o durere bifată în Recuperare programul trece pe variantele care o menajează.',
   },
   {
     id: 'mindset', n: 0, title: 'Mentalitate', line: 'Așteptări realiste, obiective de proces, obiceiuri.', photo: 'notebook',
     points: [
       'Ritmul realist de câștig muscular la bărbați: 4,5–11 kg în primul an, 2–4,5 în al doilea, 1–3,5 în al treilea, apoi tot mai puțin.',
-      'La recompoziție, câștigurile sunt cam 40–75% din ritmurile acestea.',
       'Compară-te cu tine cel neantrenat, nu cu alții.',
       'Obiective pe trei niveluri: de ce o faci, ce vrei să atingi și obiceiurile exacte de fiecare zi. Obiectivele de proces bat obiectivele de rezultat.',
-      'Progresul se vede în forță (cel mai bun indicator), în poze lunare la început, în media săptămânală a greutății și în talie.',
-      'Cinci scenarii posibile: câștig curat, slăbire cu mușchii păstrați, recompoziție, câștig cu prea multă grăsime, slăbire cu pierdere de mușchi.',
+      'Progresul se vede întâi în forță, cel mai bun indicator, apoi în pozele făcute lunar la început, în aceeași lumină.',
       'Obiceiuri: lipești ceva plăcut de antrenament, legi obiceiul nou de unul vechi, schimbi mediul, cauți oameni care te susțin și rămâi flexibil.',
     ],
-    app: 'Progres îți calculează media săptămânală, ritmul față de țintă, forța pe exercițiile principale și îți spune în care dintre cele cinci scenarii ești.',
+    app: 'Progres arată prezența pe opt săptămâni, forța pe exercițiile mari și recordurile. Motivul tău stă pe Azi, iar pozele ți le amintesc eu la patru săptămâni.',
   },
 ];
 
@@ -94,7 +92,7 @@ export const RUNGS: Rung[] = [
       'Program scurt: jumătate din serii.',
       'La platou: cu 20% mai mult volum. Dacă e prea mult (forța scade, articulațiile se plâng), cobori sub nivelul vechi.',
     ],
-    app: 'Program îți arată seriile pe fiecare grupă față de intervalul pentru nivelul tău, iar punctele slabe primesc cu 20–30% mai mult.',
+    app: 'Program îți arată seriile pe fiecare grupă față de intervalul pentru nivelul tău. La un platou, aplicația verifică întâi prezența, recuperarea și efortul, apoi pune o serie în plus sau scoate una; punctele slabe primesc din start mai mult, de la intermediar.',
   },
   {
     id: 'splits', n: 6, title: 'Împărțire și frecvență', line: 'Cum se așază săptămâna.', photo: 'stairs',
@@ -105,7 +103,7 @@ export const RUNGS: Rung[] = [
       'Hibrid: două zile sus/jos de forță și trei zile împins/tras/picioare.',
       'Frecvența contează puțin dacă volumul e același. Alegi ce poți ține.',
     ],
-    app: 'Împărțirea vine din zilele tale și din nivel; zilele grele cad după cele libere, iar punctul slab vine primul.',
+    app: 'Împărțirea vine din zilele tale și din nivel. Dacă lipsești o zi, săptămâna se rearanjează singură, cu o zi liberă între antrenamentele pentru aceiași mușchi. Dacă un bloc întreg iese sub 60%, următorul are o zi mai puțin.',
   },
   {
     id: 'load', n: 7, title: 'Greutate și repetări', line: 'Intervale de lucru și %1RM.', photo: 'dumbbell',
@@ -148,7 +146,7 @@ export const RUNGS: Rung[] = [
       'Prioritate: exercițiile cheie și grupele slabe vin primele în săptămână și în antrenament, după o zi liberă.',
       'Specializare pentru avansați: cu 20–40% mai mult volum pentru 1–2 grupe, 4–12 săptămâni.',
     ],
-    app: 'Programul tău e un bloc cu RPE care urcă, urmat de descărcare; dacă bifezi semnele de oboseală, descărcarea poate porni mai devreme. La final de bloc vezi ce exerciții ajutătoare poți roti.',
+    app: 'Blocul se termină singur cu descărcarea, iar la două semne de oboseală aceasta vine mai devreme. La un bloc nou, aplicația rotește cel mult două exerciții ajutătoare care au stat destul. După două săptămâni de pauză, blocul reîncepe.',
   },
 ];
 

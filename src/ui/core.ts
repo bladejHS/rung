@@ -1,11 +1,14 @@
-/* The app's shared pieces: the state, the derived program, routing, formatting and small view helpers. */
-import { generate, weekOf, type Program, type WeekPlan } from '../logic/generator.ts';
-import { mondayOf } from '../logic/body.ts';
+/* The app's shared pieces: the state, the derived program and week, routing, formatting and small view helpers. */
+import { signsNow, withShifts, type Situation } from '../logic/autopilot.ts';
 import type { BookPack, BookProgram } from '../logic/book.ts';
 import { fromBook, programByNumber } from '../logic/bookprogram.ts';
 import { savedPack } from '../logic/bookstore.ts';
+import { planCardio, type CardioDay } from '../logic/cardio.ts';
+import { addDays, dateRo, mondayOf } from '../logic/dates.ts';
+import { blockStart, generate, weekOf, type Program, type WeekPlan } from '../logic/generator.ts';
 import type { Profile } from '../logic/profile.ts';
 import { load, save, type State } from '../logic/store.ts';
+import { planWeek, worked, type DayPlan } from '../logic/week.ts';
 
 export const state: State = load();
 
@@ -17,16 +20,18 @@ export const followed = (): BookProgram | null => (library.pack && state.book ? 
 
 let cached: { sig: string; program: Program } | null = null;
 
-/** The program these answers give, with the saved swaps: also used to show what a changed answer does. */
+/** The program these answers give, with the saved swaps and the autopilot's sets: also used to show what a changed answer
+ *  does. While the app picks the program, the weekdays of the questionnaire rule. */
 export function programFor(profile: Profile): Program {
   const book = followed();
-  return book ? fromBook(book, profile, state.swaps, state.book?.weekdays ?? []) : generate(profile, state.swaps);
+  const days = state.auto.program && book?.days.length === profile.weekdays.length ? profile.weekdays : state.book?.weekdays ?? [];
+  return withShifts(book ? fromBook(book, profile, state.swaps, days) : generate(profile, state.swaps), state.auto.sets, today());
 }
 
-/** The program, rebuilt only when the answers, the swaps or the chosen book program change. */
+/** The program, rebuilt only when the answers, the swaps, the autopilot's sets, the book program or the day change. */
 export function program(): Program | null {
   if (!state.profile) return null;
-  const sig = JSON.stringify([state.profile, state.swaps, state.book, followed() ? library.pack?.built : '']);
+  const sig = JSON.stringify([state.profile, state.swaps, state.book, state.auto.program, state.auto.sets, today(), followed() ? library.pack?.built : '']);
   if (!cached || cached.sig !== sig) cached = { sig, program: programFor(state.profile) };
   return cached.program;
 }
@@ -34,7 +39,7 @@ export function program(): Program | null {
 export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const today = () => localDay();
 
-/** A deload the user started before the end of the block. */
+/** A deload that came before the end of the block. */
 export const earlyDeloadOn = () => !!state.early && today() >= state.early.from && today() <= state.early.until;
 
 export function currentWeek(): WeekPlan {
@@ -46,20 +51,51 @@ export function currentWeek(): WeekPlan {
   return prog?.book && !w.deload ? { ...w, label: `Săptămâna ${w.week}` } : w;
 }
 
+/** This week's sessions on the days they really fall on, with the missed ones moved. */
+export function weekPlan(): DayPlan[] {
+  const prog = program();
+  if (!prog) return [];
+  const mon = mondayOf(today()), sunday = addDays(mon, 6);
+  const logs = Object.values(state.logs).filter((l) => l.done && l.date <= sunday).sort((a, b) => a.date.localeCompare(b.date));
+  const now = logs.filter((l) => l.date >= mon), last = logs.at(-1);
+  const done: Record<string, string> = {};
+  for (const l of now) done[l.sessionId] = l.date;
+  // the program changed during the week: what was done under the old one stands for the first sessions of the new one
+  const others = now.filter((l) => !prog.sessions.some((s) => s.id === l.sessionId));
+  prog.sessions.filter((s) => !done[s.id]).slice(0, others.length).forEach((s, i) => { done[s.id] = others[i]?.date ?? today(); });
+  return planWeek(prog.sessions, mon, today(), done, last ? { id: last.sessionId, date: last.date } : null);
+}
+
+/** What the autopilot decides from; null before the questionnaire. */
+export function situation(): Situation | null {
+  const prog = program(), profile = state.profile;
+  if (!prog || !profile) return null;
+  const start = state.start || mondayOf(today());
+  return {
+    today: today(), profile, program: prog, week: currentWeek(), start, block: earlyDeloadOn() ? state.auto.block : blockStart(start, today(), prog.blockWeeks),
+    logs: Object.values(state.logs), sleep: state.sleep, ticked: state.signs[mondayOf(today())] ?? [], auto: state.auto,
+  };
+}
+
+/** This week's cardio, on its days; the first sign of fatigue takes one session off. */
+export function cardioWeek(): CardioDay[] {
+  const s = situation();
+  if (!s) return [];
+  const legs = new Set(s.program.sessions.filter((x) => worked(x).some((m) => m === 'quads' || m === 'hamstrings' || m === 'glutes')).map((x) => x.id));
+  const training = weekPlan().filter((d) => d.date).map((d) => ({ date: d.date, legs: legs.has(d.id) }));
+  return planCardio(s.profile, training, mondayOf(s.today), s.today, state.cardio, s.week, signsNow(s).length > 0);
+}
+
 export function commit(): void { save(state); }
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c));
 export const n1 = (v: number) => v.toLocaleString('ro-RO', { maximumFractionDigits: 1 });
-export const n0 = (v: number) => Math.round(v).toLocaleString('ro-RO');
 export const range = (r: [number, number], unit = '') => `${r[0]}–${r[1]}${unit}`;
 
 export const DAY_NAMES = ['Luni', 'Marți', 'Miercuri', 'Joi', 'Vineri', 'Sâmbătă', 'Duminică'];
 export const DAY_SHORT = ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D'];
 
-export const dateRo = (d: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) =>
-  new Date(`${d}T12:00:00`).toLocaleDateString('ro-RO', opts);
-
-export const NUTRIX_URL = 'https://bladejhs.github.io/beast-nutrition/';
+export { dateRo };
 
 export const photo = (name: string) => `${import.meta.env.BASE_URL}photos/${name}.webp`;
 

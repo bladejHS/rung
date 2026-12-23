@@ -1,9 +1,11 @@
 /* Progression from the log (rungs 4 and 7): double progression, RPE corrections of 5–10% from one session to the next
    and from one set to the next, the dumbbell ceiling, the estimated 1RM and its two tests, the plateau check (rung 5:
-   +20% volume) and which exercises are due for a rotation. Pure. */
+   +20% volume) and how long an exercise has been in the program. Pure. */
 import type { Exercise } from '../data/exercises.ts';
-import type { Prescription } from './generator.ts';
-import type { Level } from './profile.ts';
+import { addDays, daysBetween } from './dates.ts';
+import type { PlannedExercise, Prescription, SessionPlan } from './generator.ts';
+import type { Level, Profile } from './profile.ts';
+import type { SessionLog } from './store.ts';
 
 export interface SetLog { kg: number; reps: number; rpe: number | null }
 
@@ -12,13 +14,74 @@ export interface Suggestion { kg: number | null; reps: string; note: string }
 const ro = (v: number) => v.toLocaleString('ro-RO', { maximumFractionDigits: 1 });
 const roundTo = (v: number, step: number) => (step > 0 ? Math.round(v / step) * step : Math.round(v * 2) / 2);
 
+/** What a set really lifts, kg: pull-ups and dips carry the body plus any plates, the assisted machine takes its own off. */
+export const loadOf = (e: Exercise, kg: number, bodyKg: number) => (e.assisted ? Math.max(0, bodyKg - kg) : bodyKg * (e.body ?? 0) + kg);
+
+/** One session of an exercise. */
+export interface Done { date: string; sets: SetLog[] }
+
+/** An exercise's sessions after a date, oldest first, with what each set really lifted. Those of a deload stay out: they
+ *  are light on purpose. */
+export function historyOf(e: Exercise, logs: SessionLog[], bodyKg: number, after = ''): Done[] {
+  return logs.filter((l) => !l.light && l.date > after)
+    .map((l) => ({ date: l.date, sets: (l.entries.find((x) => x.exerciseId === e.id)?.sets ?? []).filter((s) => s.reps > 0).map((s) => ({ ...s, kg: loadOf(e, s.kg, bodyKg) })) }))
+    .filter((h) => h.sets.length).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** An exercise's last working sets before a day, without those of a deload. When the program asks for it on two days with
+ *  different reps, the day with the same reps counts: 50 kg × 4 says little about a set of 8. */
+export function lastDone(x: Pick<PlannedExercise, 'exerciseId' | 'reps'>, logs: SessionLog[], sessions: SessionPlan[], before: string): Done | undefined {
+  const asked = (id: string) => sessions.find((s) => s.id === id)?.exercises.find((y) => y.exerciseId === x.exerciseId)?.reps;
+  const done = logs.filter((l) => !l.light && l.date < before).sort((a, b) => b.date.localeCompare(a.date)).flatMap((l) => {
+    const sets = l.entries.find((y) => y.exerciseId === x.exerciseId)?.sets.filter((s) => s.reps > 0) ?? [];
+    return sets.length ? [{ date: l.date, sets, reps: asked(l.sessionId) }] : [];
+  });
+  const latest = done[0], same = done.find((d) => d.reps?.[0] === x.reps[0] && d.reps[1] === x.reps[1]);
+  return latest && same && daysBetween(same.date, latest.date) <= 21 ? same : latest;
+}
+
+/** The weight for these reps when last time's were far from them (another program, or a weight that was off), from the
+ *  estimated 1RM. Null when they are close enough to go on from the same weight. */
+function converted(e: Exercise, rx: Prescription, sets: SetLog[], dbMax: number): number | null {
+  const [lo, hi] = rx.reps, kg = sets[0]?.kg ?? 0;
+  if (e.body || e.assisted || e.timed || e.step <= 0 || kg <= 0) return null;
+  if (!sets.every((s) => s.reps < lo - 1) && !sets.every((s) => s.reps > hi + 2)) return null;
+  const goal = bestE1rm(sets) / (1 + (Math.min(lo + 1, hi) + 10 - rx.lastRpe) / 30);
+  return Math.min(Math.max(e.step, roundTo(goal, e.step)), e.equipment.includes('db') ? dbMax : Infinity);
+}
+
+/** A tenth off a working weight, in steps the exercise has; the weight itself when one step would take off far more. */
+function lighter(e: Exercise, kg: number, bodyKg: number): number {
+  if (e.assisted) return Math.ceil((bodyKg - loadOf(e, kg, bodyKg) * 0.9) / e.step) * e.step;
+  if (e.step <= 0 || kg <= 0) return kg;
+  const next = roundTo(kg * 0.9, e.step);
+  return next < kg ? next : e.step / kg <= 0.15 ? kg - e.step : kg;
+}
+
+/** The deload's weight and the one after weeks away: 10% off what was lifted last time. `usual` is what an ordinary week
+ *  asks for; the deload's own lower RPE would take its share twice. */
+export function easeOff(e: Exercise, usual: Prescription, last: SetLog[], p: Pick<Profile, 'weightKg' | 'dbMax'>, why: string): Suggestion {
+  const before = last[0]?.kg ?? 0, kg = converted(e, usual, last, p.dbMax) ?? before, next = lighter(e, kg, p.weightKg), reps = `${usual.reps[0]}–${usual.reps[1]}`;
+  const estimate = `${ro(kg)} kg, cât iese din maximul tău estimat pentru ${reps}`;
+  if (next === kg) return { kg: kg > 0 ? kg : null, reps, note: `${why}: ${kg !== before ? estimate : kg > 0 ? 'aceeași greutate' : 'cu greutatea corpului'}, cu una-două repetări mai puțin decât data trecută.` };
+  return { kg: next, reps, note: `${why}: ${ro(next)} kg${e.assisted ? ' ajutor' : ''}, ${kg !== before ? `cu 10% sub cele ${estimate}` : 'adică un efort cu 10% mai mic decât data trecută'}.` };
+}
+
 /** What to aim for next time, from the last session's working sets. */
 export function suggestNext(e: Exercise, rx: Prescription, last: SetLog[] | undefined, dbMax: number): Suggestion {
   const [lo, hi] = rx.reps;
   const range = `${lo}–${hi}`;
   const sets = (last ?? []).filter((x) => x.reps > 0);
   if (!sets.length) {
-    return { kg: null, reps: range, note: 'Prima dată: alege o greutate cu care ești sigur că faci repetările curat. Dacă la ultima serie îți mai rămân 2–3 repetări, urci data viitoare.' };
+    if (e.body) return { kg: null, reps: range, note: `Prima dată: doar cu greutatea corpului. Dacă nu ies ${lo} repetări curate, ${e.pattern === 'vPull' ? 'ajută-te cu o bandă elastică trecută peste bară' : 'ia o variantă mai ușoară'}.` };
+    return { kg: null, reps: range, note: e.assisted
+      ? 'Prima dată: alege un ajutor cu care ești sigur că faci repetările curat. Kilogramele aparatului te ajută, deci progresul înseamnă mai puține.'
+      : 'Prima dată: alege o greutate cu care ești sigur că faci repetările curat. Dacă la ultima serie îți mai rămân 2–3 repetări, urci data viitoare.' };
+  }
+  const fit = converted(e, rx, sets, dbMax);
+  if (fit != null) {
+    const done = sets.map((x) => x.reps), few = Math.min(...done), most = Math.max(...done);
+    return { kg: fit, reps: range, note: `Data trecută ai făcut ${few === most ? few : `${few}–${most}`} repetări. ${fit === sets[0]?.kg ? `După maximul tău estimat, aceeași greutate merge și pentru ${range}.` : `Pentru ${range}, din maximul tău estimat ies ${ro(fit)} kg.`}` };
   }
   const kg = sets[0]!.kg;
   const lastSet = sets[sets.length - 1]!;
@@ -26,11 +89,18 @@ export function suggestNext(e: Exercise, rx: Prescription, last: SetLog[] | unde
   const atCeiling = e.equipment.includes('db') && kg + step > dbMax;
   // overshoot: an RPE more than 1 above the target means 5–10% less (rung 7)
   if (lastSet.rpe != null && lastSet.rpe > rx.lastRpe + 1) {
-    return { kg: roundTo(kg * 0.93, step), reps: range, note: `Ultima serie a ieșit la RPE ${ro(lastSet.rpe)}, peste ținta de ${ro(rx.lastRpe)}: scazi cam 7% și rămâi în interval.` };
+    const over = `Ultima serie a ieșit la RPE ${ro(lastSet.rpe)}, peste ținta de ${ro(rx.lastRpe)}`;
+    if (e.assisted) return { kg: kg + step, reps: range, note: `${over}: cu ${ro(step)} kg mai mult ajutor.` };
+    if (e.body && kg <= 0) return { kg, reps: range, note: `${over}: oprește-te cu o repetare mai devreme sau ia o variantă mai ușoară.` };
+    return { kg: roundTo(kg * 0.93, step), reps: range, note: `${over}: scazi cam 7% și rămâi în interval.` };
   }
   const allTop = sets.every((x) => x.reps >= hi);
   const easy = lastSet.rpe != null && lastSet.rpe < rx.lastRpe - 1 && lastSet.reps >= lo;
   if ((allTop || easy) && step > 0) {
+    if (e.assisted) {
+      if (kg <= step) return { kg: 0, reps: range, note: 'Aproape fără ajutor: încearcă tracțiunile libere.' };
+      return { kg: kg - step, reps: range, note: `${allTop ? `Toate seriile au atins ${hi} repetări` : `RPE ${ro(lastSet.rpe ?? 0)}, sub țintă`}: cu ${ro(step)} kg mai puțin ajutor.` };
+    }
     if (atCeiling) {
       return { kg, reps: `${hi}+`, note: `Ai ajuns la ganterele de ${dbMax} kg. Progresezi altfel: repetări peste interval, coborâre de 3 secunde și o pauză de o secundă în întindere.` };
     }
@@ -38,16 +108,21 @@ export function suggestNext(e: Exercise, rx: Prescription, last: SetLog[] | unde
   }
   if (allTop && step === 0) return { kg: null, reps: `${hi + 2}`, note: 'Cu greutatea corpului: adaugi repetări, o coborâre mai lentă sau o variantă mai grea.' };
   const weakest = sets.reduce((a, b) => (b.reps < a.reps ? b : a));
-  return { kg, reps: `${Math.min(hi, weakest.reps + 1)}+`, note: `Aceeași greutate. Încearcă cel puțin o repetare în plus pe seria cu ${weakest.reps}.` };
+  return { kg, reps: `${Math.min(hi, weakest.reps + 1)}+`, note: `${e.assisted ? 'Același ajutor' : 'Aceeași greutate'}. Încearcă cel puțin o repetare în plus pe seria cu ${weakest.reps}.` };
 }
 
 /** Rung 7 inside the session: a set more than one RPE point off its target moves the next set's weight by 5–10%. */
 export function correctSet(e: Exercise, kg: number, rpe: number | null, target: number, dbMax: number): { kg: number; note: string } | null {
-  if (rpe == null || kg <= 0 || e.step <= 0) return null;
+  if (rpe == null || (kg <= 0 && !e.body) || e.step <= 0) return null;
   const off = rpe - target;
   if (Math.abs(off) <= 1) return null;
   const share = Math.abs(off) >= 2 ? 0.1 : 0.05;
   const goal = ro(target);
+  // here the body is most of the load, so a percentage of the plates means nothing: they move by whole steps
+  if (e.assisted || e.body) {
+    const next = Math.max(0, kg + e.step * (share > 0.05 ? 2 : 1) * (off > 0 === !!e.assisted ? 1 : -1));
+    return next === kg ? null : { kg: next, note: `Mai ${off > 0 ? 'greu' : 'ușor'} decât ținta (RPE ${goal}): seria următoare cu ${ro(next)} kg ${e.assisted ? 'ajutor' : 'în plus'}.` };
+  }
   if (off > 0) {
     const next = Math.max(e.step, Math.min(kg - e.step, roundTo(kg * (1 - share), e.step)));
     return next < kg ? { kg: next, note: `Mai greu decât ținta (RPE ${goal}): seria următoare cu ${ro(next)} kg.` } : null;
@@ -80,37 +155,60 @@ export function maxTests(max: number, bar = 20): { amrap: TestStep[]; single: Te
   };
 }
 
-/** Weeks an exercise keeps its place before a rotation is worth offering (rung 4): beginners 3–6 months, others 2–6. */
+/** Weeks an exercise keeps its place before it may be rotated (rung 4): beginners 3–6 months, others 2–6. */
 export const ROTATE_AFTER: Record<Level, number> = { beginner: 13, intermediate: 9, advanced: 9 };
+/** The six months after which it is rotated even while it still gains. */
+export const ROTATE_ANYWAY = 26;
 
 /** Whole weeks since an exercise was first logged; 0 when it was dropped for over a month or never logged. */
 export function weeksInUse(dates: string[], today: string): number {
   const sorted = [...dates].filter((d) => d <= today).sort();
-  const day = (d: string) => Date.parse(`${d}T12:00:00Z`) / 864e5;
   let first = '';
   for (const [i, d] of sorted.entries()) {
     const before = sorted[i - 1];
-    if (!before || day(d) - day(before) > 31) first = d;
+    if (!before || daysBetween(before, d) > 31) first = d;
   }
-  const last = sorted[sorted.length - 1];
-  return first && last && day(today) - day(last) <= 31 ? Math.floor((day(today) - day(first)) / 7) : 0;
+  const last = sorted.at(-1);
+  return first && last && daysBetween(last, today) <= 31 ? Math.floor(daysBetween(first, today) / 7) : 0;
 }
 
 export function bestE1rm(sets: SetLog[]): number {
   return sets.reduce((m, x) => Math.max(m, e1rm(x.kg, x.reps, x.rpe)), 0);
 }
 
-/** A plateau: the best estimated 1RM of the last three sessions is not above the one before them. */
-export function plateau(history: { date: string; sets: SetLog[] }[]): boolean {
-  if (history.length < 4) return false;
-  const sorted = [...history].sort((a, b) => a.date.localeCompare(b.date));
-  const before = bestE1rm(sorted[sorted.length - 4]!.sets);
-  const recent = Math.max(...sorted.slice(-3).map((h) => bestE1rm(h.sets)));
-  return before > 0 && recent <= before;
+/** Weeks without progress that make a plateau. Chapter 1 tells the levels apart by how often progress comes: from one
+ *  session to the next, by the week or the month, over months. Chapter 8 acts only on "weeks or months" standing still. */
+export const STALL_WEEKS: Record<Level, number> = { beginner: 4, intermediate: 8, advanced: 12 };
+
+/** The average of the two best sessions: one exceptional day is not the new normal (chapter 7). */
+function usualBest(h: Done[]): number {
+  const best = h.map((d) => bestE1rm(d.sets)).sort((a, b) => b - a).slice(0, 2);
+  return best.reduce((a, b) => a + b, 0) / Math.max(1, best.length);
+}
+
+/** A plateau: the last `weeks` weeks brought nothing over the same stretch before them. */
+export function plateau(history: Done[], today: string, weeks: number): boolean {
+  const from = addDays(today, -7 * weeks), before = addDays(from, -7 * weeks);
+  const now = history.filter((h) => h.date > from), then = history.filter((h) => h.date > before && h.date <= from);
+  return now.length >= 3 && then.length >= 2 && usualBest(now) <= usualBest(then);
+}
+
+/** What the log knows about a lift that stands still: sessions done and planned lately, sleep, the deload signs ticked,
+ *  and the effort of its last sets against the target. */
+export interface StallFacts { done: number; planned: number; sleep: number | null; signs: number; rpe: number | null; target: number }
+export type StallCause = 'consistency' | 'recovery' | 'effort' | 'volume';
+
+/** The stall chart of rung 5, in its order: the first question the log answers with no is what gets fixed first. Only
+ *  after consistency, recovery and effort does volume go up. Technique is not in the log: the user judges it. */
+export function stallCause(f: StallFacts): StallCause {
+  if (f.planned > 0 && f.done / f.planned < 0.75) return 'consistency';
+  if ((f.sleep != null && f.sleep < 7) || f.signs >= 2) return 'recovery';
+  if (f.rpe != null && f.rpe < f.target - 1) return 'effort';
+  return 'volume';
 }
 
 /** Strength change, %, between the first and the last two sessions of a list. */
-export function strengthTrend(history: { date: string; sets: SetLog[] }[]): number | null {
+export function strengthTrend(history: Done[]): number | null {
   if (history.length < 3) return null;
   const sorted = [...history].sort((a, b) => a.date.localeCompare(b.date));
   const first = bestE1rm(sorted[0]!.sets);
