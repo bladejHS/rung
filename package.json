@@ -1,0 +1,19 @@
+{
+  "name": "rung",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "build": "npm run check && vite build && node scripts/sw.mjs",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "icons": "node scripts/icons.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "sharp": "^0.35.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.5"
+  }
+}

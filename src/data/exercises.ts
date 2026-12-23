@@ -1,0 +1,210 @@
+/* The exercise library: the Big Six patterns and the isolation work of rung 2, with the checklists of rung 1, written
+   in the app's own words. `targets` is how much one hard set counts for each muscle (rung 5: arms count only their
+   isolation sets). */
+export type Muscle =
+  | 'chest' | 'back' | 'sideDelts' | 'rearDelts' | 'quads' | 'hamstrings' | 'glutes' | 'calves'
+  | 'biceps' | 'triceps' | 'abs' | 'traps';
+
+export type Pattern =
+  | 'squat' | 'hinge' | 'hPush' | 'vPush' | 'hPull' | 'vPull'
+  | 'kneeExt' | 'kneeFlex' | 'calf' | 'hipExt' | 'abduction'
+  | 'chestIso' | 'latIso' | 'sideDelt' | 'rearDelt' | 'biceps' | 'triceps' | 'tricepsOH' | 'abs' | 'traps';
+
+export type Equipment = 'barbell' | 'db' | 'cable' | 'machine' | 'bodyweight' | 'pullup' | 'bench';
+
+export type Tier = 'primary' | 'secondary' | 'isolation';
+
+/** What the app may add on the last set (rung 8), and only from the intermediate level up. */
+export type Technique = 'lengthened' | 'drop' | 'myo' | 'stretch';
+
+export interface Exercise {
+  id: string;
+  name: string;
+  pattern: Pattern;
+  tier: Tier;
+  equipment: Equipment[];
+  targets: Partial<Record<Muscle, number>>;
+  /** Heaviest load sits on the spine through the shoulders: left out with "no bar on the back". */
+  axial?: boolean;
+  /** Deep, loaded knee flexion on one leg or with a long travel: pushed back with sensitive knees. */
+  kneeHeavy?: boolean;
+  /** Smallest jump in load, kg. */
+  step: number;
+  /** Load held in the hands with dumbbells: limited by the heaviest dumbbell. */
+  dbLoad?: boolean;
+  techniques: Technique[];
+  cues: string[];
+  /** A cue for the mind-muscle connection (rung 4, Table 7.1), where the book gives one. */
+  focus?: string;
+}
+
+const ex = (e: Exercise) => e;
+
+export const EXERCISES: Exercise[] = [
+  // squat pattern
+  ex({ id: 'leg_press', name: 'Presă pentru picioare', pattern: 'squat', tier: 'primary', equipment: ['machine'], targets: { quads: 1, glutes: 0.5 }, step: 5, techniques: ['drop'],
+    cues: ['Bazinul rămâne lipit de spătar pe toată coborârea.', 'Picioarele jos pe platformă lucrează mai mult cvadricepșii; sus, mai mult fesierii.', 'Cobori până unde spatele nu se rotunjește, apoi împingi prin toată talpa.', 'Blocarea genunchilor sus e în regulă dacă e controlată.'] }),
+  ex({ id: 'hack_squat', name: 'Hack squat la aparat', pattern: 'squat', tier: 'primary', equipment: ['machine'], targets: { quads: 1, glutes: 0.5 }, step: 5, axial: true, techniques: ['drop'],
+    cues: ['Umerii sub perne, spatele lipit de spătar.', 'Cobori adânc, controlat, cu genunchii pe direcția degetelor.', 'Expiri la jumătatea urcării.'] }),
+  ex({ id: 'smith_squat', name: 'Genuflexiune la Smith', pattern: 'squat', tier: 'primary', equipment: ['machine'], targets: { quads: 1, glutes: 0.5 }, step: 5, axial: true, techniques: [],
+    cues: ['Picioarele puțin în fața barei.', 'Cobori până la adâncimea la care spatele rămâne neutru.', 'Aceeași amplitudine la fiecare repetare, oricât de greu ar fi.'] }),
+  ex({ id: 'back_squat', name: 'Genuflexiune cu bara pe spate', pattern: 'squat', tier: 'primary', equipment: ['barbell'], targets: { quads: 1, glutes: 0.5 }, step: 2.5, axial: true, techniques: [],
+    cues: ['Bara la nivelul axilelor în rack, priza puțin mai lată decât umerii.', 'Doi-trei pași înapoi, picioarele cel puțin la lățimea umerilor, vârfurile ușor în afară.', 'Șoldurile pleacă înapoi și în jos; cobori cât spatele jos nu se rotunjește mult.', 'Expiri la jumătatea urcării.'] }),
+  ex({ id: 'front_squat', name: 'Genuflexiune cu bara în față', pattern: 'squat', tier: 'primary', equipment: ['barbell'], targets: { quads: 1, glutes: 0.5 }, step: 2.5, axial: true, techniques: [],
+    cues: ['Bara stă pe umerii din față, coatele sus.', 'Trunchiul rămâne vertical; permite o coborâre mai adâncă.', 'Folosește aproximativ cu 15–20% mai puțin decât la genuflexiunea pe spate.'] }),
+  ex({ id: 'goblet_squat', name: 'Genuflexiune goblet cu ganteră', pattern: 'squat', tier: 'secondary', equipment: ['db'], targets: { quads: 1, glutes: 0.5 }, step: 2, dbLoad: true, techniques: [],
+    cues: ['Ganteră ținută vertical, lipită de piept.', 'Coatele coboară printre genunchi.', 'Bună pentru început și pentru revenirea după o durere; limitată de cea mai grea ganteră.'] }),
+  ex({ id: 'bulgarian', name: 'Fandare bulgărească cu gantere', pattern: 'squat', tier: 'secondary', equipment: ['db', 'bench'], targets: { quads: 1, glutes: 0.75 }, step: 2, dbLoad: true, kneeHeavy: true, techniques: [],
+    cues: ['Piciorul din spate pe bancă, cel din față destul de departe.', 'Cobori vertical până genunchiul din spate aproape atinge solul.', 'Începi cu partea mai slabă și potrivești repetările pe cealaltă.'] }),
+  ex({ id: 'db_lunge', name: 'Fandări cu gantere', pattern: 'squat', tier: 'secondary', equipment: ['db'], targets: { quads: 1, glutes: 0.75 }, step: 2, dbLoad: true, kneeHeavy: true, techniques: [],
+    cues: ['Genunchiul din spate atinge ușor solul, fără impact.', 'Varianta înapoi e mai blândă cu genunchii decât cea în mers.', 'Curelele ajută când strânsoarea cedează înaintea picioarelor.'] }),
+  // hip hinge
+  ex({ id: 'deadlift', name: 'Îndreptări', pattern: 'hinge', tier: 'primary', equipment: ['barbell'], targets: { glutes: 1, hamstrings: 0.5, back: 0.5 }, step: 2.5, techniques: [],
+    cues: ['Tibia la un deget de bară, picioarele la lățimea șoldurilor, încălțări plate.', 'Tragi „jocul” din bară înainte să pleci; bara rămâne lipită de picioare.', 'Expiri după ce bara trece de genunchi; o secundă blocat sus.', 'Fără să o sari din sol între repetări.'] }),
+  ex({ id: 'rdl', name: 'Îndreptări românești cu bara', pattern: 'hinge', tier: 'primary', equipment: ['barbell'], targets: { hamstrings: 1, glutes: 0.5 }, step: 2.5, techniques: [],
+    cues: ['Pornești din picioare, cu bara la mijlocul coapselor.', 'Șoldurile pleacă înapoi, genunchii ușor îndoiți, bara deasupra mijlocului tălpii.', 'Cobori până simți întinderea puternică în ischiogambieri, cu spatele neutru.'] }),
+  ex({ id: 'db_rdl', name: 'Îndreptări românești cu gantere', pattern: 'hinge', tier: 'secondary', equipment: ['db'], targets: { hamstrings: 1, glutes: 0.5 }, step: 2, dbLoad: true, techniques: ['stretch'],
+    cues: ['Ganterele alunecă pe coapse în jos.', 'Șoldurile înapoi, spatele neutru, întinderea o simți în spatele coapselor.', 'Pauză scurtă jos, în întindere.'] }),
+  ex({ id: 'hip_thrust', name: 'Hip thrust', pattern: 'hipExt', tier: 'secondary', equipment: ['barbell', 'bench'], targets: { glutes: 1 }, step: 2.5, techniques: [],
+    cues: ['Partea de sus a spatelui pe bancă, bara pe o pernă.', 'Bărbia în piept, tibiile verticale în poziția de sus.', 'Oprire completă sus, cu fesierii strânși.'] }),
+  ex({ id: 'machine_hip_thrust', name: 'Hip thrust la aparat', pattern: 'hipExt', tier: 'secondary', equipment: ['machine'], targets: { glutes: 1 }, step: 5, techniques: ['drop'],
+    cues: ['Bărbia în piept, tibiile verticale sus.', 'Oprire de o secundă sus.', 'Cobori controlat până aproape de capăt.'] }),
+  ex({ id: 'back_ext', name: 'Extensii la 45°', pattern: 'hinge', tier: 'secondary', equipment: ['bodyweight'], targets: { glutes: 0.5, hamstrings: 0.5 }, step: 2.5, techniques: [],
+    cues: ['Perna sub oasele bazinului, ca să te poți îndoi din șold.', 'Strângi fesierii la urcare.', 'Varianta cu spatele rotunjit lucrează mai mult spatele jos; o folosești doar dacă nu doare.'] }),
+  ex({ id: 'good_morning', name: 'Good morning', pattern: 'hinge', tier: 'secondary', equipment: ['barbell'], targets: { hamstrings: 1, glutes: 0.5 }, step: 2.5, axial: true, techniques: [],
+    cues: ['Bara pe spate ca la genuflexiune.', 'Șoldurile înapoi, genunchii moi, spatele neutru.', 'Greutate moderată; nu se forțează spre maxim.'] }),
+  // knee flexion and extension
+  ex({ id: 'seated_curl', name: 'Flexii ale gambei, șezând', pattern: 'kneeFlex', tier: 'isolation', equipment: ['machine'], targets: { hamstrings: 1 }, step: 2.5, techniques: ['lengthened', 'stretch', 'drop'],
+    cues: ['Te apleci puțin înainte: întinderea crește.', 'Coapsele bine fixate sub pernă.', 'Varianta șezând a crescut mai mult ischiogambierii decât cea culcat.'], focus: 'Strânge și întinde ischiogambierii ca pe un acordeon.' }),
+  ex({ id: 'lying_curl', name: 'Flexii ale gambei, culcat', pattern: 'kneeFlex', tier: 'isolation', equipment: ['machine'], targets: { hamstrings: 1 }, step: 2.5, techniques: ['lengthened', 'stretch'],
+    cues: ['Bazinul rămâne lipit de bancă.', 'Coborâre completă, până la întindere.', 'Fără să arunci greutatea cu șoldurile.'], focus: 'Strânge și întinde ischiogambierii ca pe un acordeon.' }),
+  ex({ id: 'nordic', name: 'Nordic curl', pattern: 'kneeFlex', tier: 'isolation', equipment: ['bodyweight'], targets: { hamstrings: 1 }, step: 0, techniques: [],
+    cues: ['Gleznele fixate, corpul drept din genunchi până la cap.', 'Cobori cât de încet poți; te prinzi în mâini.', 'Foarte greu: începi cu puține repetări.'] }),
+  ex({ id: 'leg_ext', name: 'Extensii pentru cvadricepși', pattern: 'kneeExt', tier: 'isolation', equipment: ['machine'], targets: { quads: 1 }, step: 2.5, techniques: ['drop', 'myo'],
+    cues: ['Spătarul înclinat spre spate cu 20–45° lucrează mai mult dreptul femural.', 'Cobori până la întinderea maximă.', 'Blocarea sus e în regulă; e un exercițiu sigur pentru genunchi.'], focus: 'Strânge cvadricepșii ca să miști greutatea.' }),
+  // calves
+  ex({ id: 'standing_calf', name: 'Ridicări pe vârfuri, în picioare', pattern: 'calf', tier: 'isolation', equipment: ['machine'], targets: { calves: 1 }, step: 5, axial: true, techniques: ['stretch'],
+    cues: ['Genunchii drepți: lucrează gastrocnemianul.', 'O secundă pauză jos, în întindere.', 'Urcare completă pe vârfuri.'] }),
+  ex({ id: 'press_calf', name: 'Ridicări pe vârfuri la presă', pattern: 'calf', tier: 'isolation', equipment: ['machine'], targets: { calves: 1 }, step: 5, techniques: ['stretch'],
+    cues: ['Doar vârfurile pe marginea platformei, genunchii drepți.', 'O secundă pauză în întindere.', 'Amplitudine completă.'] }),
+  ex({ id: 'seated_calf', name: 'Ridicări pe vârfuri, șezând', pattern: 'calf', tier: 'isolation', equipment: ['machine'], targets: { calves: 1 }, step: 2.5, techniques: ['stretch'],
+    cues: ['Genunchii îndoiți: lucrează solearul.', 'Repetări mai multe, 10–20.', 'Pauză jos în întindere.'] }),
+  ex({ id: 'db_calf', name: 'Ridicări pe vârfuri pe un picior, cu ganteră', pattern: 'calf', tier: 'isolation', equipment: ['db'], targets: { calves: 1 }, step: 2, dbLoad: true, techniques: ['stretch'],
+    cues: ['Te sprijini cu o mână, ganteră în cealaltă.', 'Pe o treaptă, ca să cobori sub nivelul ei.', 'Pauză jos.'] }),
+  // horizontal push
+  ex({ id: 'bench', name: 'Împins la piept cu bara', pattern: 'hPush', tier: 'primary', equipment: ['barbell', 'bench'], targets: { chest: 1, triceps: 0 }, step: 2.5, techniques: [],
+    cues: ['Priza de 1,25–1,5 ori lățimea umerilor, spatele mai plat pentru masă.', 'Coatele la aproximativ 45° față de trunchi.', 'Bara atinge partea de jos a pieptului, fără să sară.'] }),
+  ex({ id: 'incline_bench', name: 'Împins înclinat cu bara', pattern: 'hPush', tier: 'primary', equipment: ['barbell', 'bench'], targets: { chest: 1, sideDelts: 0 }, step: 2.5, techniques: [],
+    cues: ['Banca la 15–45°.', 'Bara atinge partea de sus a pieptului.', 'Omoplații strânși, picioarele ferme pe sol.'] }),
+  ex({ id: 'db_bench', name: 'Împins cu gantere pe bancă', pattern: 'hPush', tier: 'secondary', equipment: ['db', 'bench'], targets: { chest: 1 }, step: 2, dbLoad: true, techniques: [],
+    cues: ['Cobori adânc, până la întinderea pieptului.', 'Coatele la aproximativ 45°.', 'Ganterele se apropie sus, fără să se lovească.'] }),
+  ex({ id: 'db_incline', name: 'Împins înclinat cu gantere', pattern: 'hPush', tier: 'secondary', equipment: ['db', 'bench'], targets: { chest: 1 }, step: 2, dbLoad: true, techniques: [],
+    cues: ['Banca la 15–45°.', 'Coborâre controlată, întindere jos.', 'Antebrațele verticale.'] }),
+  ex({ id: 'machine_press', name: 'Împins la aparat pentru piept', pattern: 'hPush', tier: 'secondary', equipment: ['machine'], targets: { chest: 1 }, step: 5, techniques: ['drop', 'stretch'],
+    cues: ['Mânerele la nivelul pieptului de jos.', 'Spătarul lipit, omoplații strânși.', 'Întindere completă la revenire.'] }),
+  ex({ id: 'dip', name: 'Flotări la paralele', pattern: 'hPush', tier: 'secondary', equipment: ['bodyweight'], targets: { chest: 1 }, step: 2.5, techniques: [],
+    cues: ['Te apleci ușor înainte.', 'Cobori până la un unghi de aproximativ 90° la cot.', 'Scurtezi coborârea dacă umerii protestează; există și varianta asistată.'] }),
+  ex({ id: 'push_up', name: 'Flotări', pattern: 'hPush', tier: 'secondary', equipment: ['bodyweight'], targets: { chest: 1 }, step: 0, techniques: [],
+    cues: ['„Înșurubează” palmele în sol.', 'Corpul o linie dreaptă, de la cap la călcâie.', 'Pieptul aproape de sol la fiecare repetare.'] }),
+  // vertical push
+  ex({ id: 'ohp', name: 'Împins deasupra capului cu bara', pattern: 'vPush', tier: 'primary', equipment: ['barbell'], targets: { sideDelts: 0.5, triceps: 0 }, step: 2.5, techniques: [],
+    cues: ['Fesierii strânși, fără să împingi din picioare.', 'Capul pleacă puțin înapoi ca să treacă bara, apoi revine sub ea.', 'Bara urcă pe o linie verticală.'] }),
+  ex({ id: 'db_press', name: 'Împins cu gantere deasupra capului, șezând', pattern: 'vPush', tier: 'secondary', equipment: ['db', 'bench'], targets: { sideDelts: 0.5 }, step: 2, dbLoad: true, techniques: [],
+    cues: ['Spătarul aproape vertical.', 'Ganterele coboară până la nivelul urechilor.', 'Coatele puțin în fața corpului.'] }),
+  ex({ id: 'machine_shoulder', name: 'Împins la aparat pentru umeri', pattern: 'vPush', tier: 'secondary', equipment: ['machine'], targets: { sideDelts: 0.5 }, step: 5, techniques: ['drop'],
+    cues: ['Mânerele pornesc de la nivelul umerilor.', 'Spatele lipit de spătar.', 'Coborâre controlată.'] }),
+  // vertical pull
+  ex({ id: 'pull_up', name: 'Tracțiuni', pattern: 'vPull', tier: 'primary', equipment: ['pullup'], targets: { back: 1 }, step: 2.5, techniques: ['lengthened'],
+    cues: ['Priza de aproximativ 1,5 ori lățimea umerilor.', 'Pornești din atârnare completă, cu întindere.', 'Coatele trag în jos, spre buzunare.'] }),
+  ex({ id: 'assisted_pull', name: 'Tracțiuni asistate la aparat', pattern: 'vPull', tier: 'secondary', equipment: ['machine'], targets: { back: 1 }, step: 5, techniques: ['lengthened', 'drop'],
+    cues: ['Aceeași mișcare ca la tracțiuni, cu ajutor de la contragreutate.', 'Mai puțină asistență înseamnă progres.', 'Întindere completă sus.'] }),
+  ex({ id: 'pulldown', name: 'Tracțiuni la helcometru', pattern: 'vPull', tier: 'secondary', equipment: ['cable'], targets: { back: 1 }, step: 2.5, techniques: ['lengthened', 'drop', 'stretch'],
+    cues: ['Coapsele fixate sub perne.', 'Priza de 1–1,5 ori lățimea umerilor; mânerul în V lucrează bine dorsalii.', 'Ții aceeași variantă câteva săptămâni, ca să vezi progresul.'], focus: 'Simte cum se întind dorsalii la revenire.' }),
+  ex({ id: 'one_arm_pulldown', name: 'Tracțiune la helcometru cu o mână, din genunchi', pattern: 'vPull', tier: 'isolation', equipment: ['cable'], targets: { back: 1 }, step: 2.5, techniques: ['lengthened'],
+    cues: ['Te așezi pe un genunchi lângă scripete.', 'Cotul trage spre șold.', 'Întindere completă sus.'] }),
+  // horizontal pull
+  ex({ id: 'chest_row', name: 'Ramat la aparat cu piept sprijinit', pattern: 'hPull', tier: 'secondary', equipment: ['machine'], targets: { back: 1, rearDelts: 0.25 }, step: 5, techniques: ['lengthened', 'drop'],
+    cues: ['Pieptul rămâne lipit de pernă: spatele jos nu mai lucrează.', 'Coatele la aproximativ 45° față de trunchi.', 'Întindere completă în față, omoplații strânși în spate.'] }),
+  ex({ id: 'cable_row', name: 'Ramat la scripete, șezând', pattern: 'hPull', tier: 'secondary', equipment: ['cable'], targets: { back: 1 }, step: 2.5, techniques: ['lengthened', 'drop'],
+    cues: ['Pieptul sus, ușoară aplecare în față la întindere.', 'Tragi cu coatele, nu cu brațele.', 'Fără să balansezi trunchiul.'] }),
+  ex({ id: 'db_row', name: 'Ramat cu ganteră, cu sprijin', pattern: 'hPull', tier: 'secondary', equipment: ['db', 'bench'], targets: { back: 1 }, step: 2, dbLoad: true, techniques: ['lengthened'],
+    cues: ['O mână și un genunchi pe bancă.', 'Tragi ca pe o cositoare, cotul la aproximativ 90° sus.', 'Întindere completă jos.'] }),
+  ex({ id: 'barbell_row', name: 'Ramat cu bara', pattern: 'hPull', tier: 'primary', equipment: ['barbell'], targets: { back: 1 }, step: 2.5, techniques: [],
+    cues: ['Trunchiul la aproximativ 45°.', 'Coatele la aproximativ 45° față de corp.', 'Magneziu sau curele dacă strânsoarea cedează.'] }),
+  // isolation: lats, chest, delts, arms, abs, traps
+  ex({ id: 'pullover', name: 'Pullover la scripete', pattern: 'latIso', tier: 'isolation', equipment: ['cable'], targets: { back: 1 }, step: 2.5, techniques: ['lengthened'],
+    cues: ['Brațele aproape drepte.', 'Te apleci ușor înainte, întindere completă sus.', 'Tragi până la coapse.'], focus: 'Simte cum se întind dorsalii la revenire.' }),
+  ex({ id: 'cable_fly', name: 'Fluturări la scripeți', pattern: 'chestIso', tier: 'isolation', equipment: ['cable'], targets: { chest: 1 }, step: 2.5, techniques: ['lengthened', 'drop'],
+    cues: ['De jos în sus pentru pieptul de sus, din mijloc pentru tot pieptul.', 'Coatele ușor îndoite, fixe.', 'Întindere completă în spate.'], focus: 'Strânge mijlocul pieptului în poziția de sus.' }),
+  ex({ id: 'pec_deck', name: 'Fluturări la aparat (pec deck)', pattern: 'chestIso', tier: 'isolation', equipment: ['machine'], targets: { chest: 1 }, step: 2.5, techniques: ['drop', 'stretch'],
+    cues: ['Mânerele la nivelul pieptului.', 'Întindere completă la deschidere.', 'Strângi o clipă la închidere.'], focus: 'Strânge mijlocul pieptului în poziția de sus.' }),
+  ex({ id: 'db_fly', name: 'Fluturări cu gantere', pattern: 'chestIso', tier: 'isolation', equipment: ['db', 'bench'], targets: { chest: 1 }, step: 2, dbLoad: true, techniques: ['lengthened'],
+    cues: ['Lucrezi în jumătatea de jos, în întindere.', 'Coatele moi, fixe.', 'Greutate moderată.'] }),
+  ex({ id: 'cable_lateral', name: 'Ridicări laterale la scripete', pattern: 'sideDelt', tier: 'isolation', equipment: ['cable'], targets: { sideDelts: 1 }, step: 1.25, techniques: ['lengthened', 'drop'],
+    cues: ['Scripetele la nivelul încheieturii.', 'Pornești cu mâna trecută dincolo de mijlocul corpului.', 'Urci până la nivelul umerilor.'], focus: 'Gândește-te la mijlocul umărului.' }),
+  ex({ id: 'db_lateral', name: 'Ridicări laterale cu gantere', pattern: 'sideDelt', tier: 'isolation', equipment: ['db'], targets: { sideDelts: 1 }, step: 2, techniques: ['lengthened', 'drop', 'myo'],
+    cues: ['Ganterele puțin în fața corpului.', 'Urci până la nivelul umerilor, degetul mic ușor sus.', 'Fără să arunci greutatea.'], focus: 'Gândește-te la mijlocul umărului.' }),
+  ex({ id: 'machine_lateral', name: 'Ridicări laterale la aparat', pattern: 'sideDelt', tier: 'isolation', equipment: ['machine'], targets: { sideDelts: 1 }, step: 2.5, techniques: ['lengthened', 'drop'],
+    cues: ['Umerii aliniați cu axul aparatului.', 'Coatele conduc mișcarea.', 'Coborâre controlată.'], focus: 'Gândește-te la mijlocul umărului.' }),
+  ex({ id: 'reverse_pec', name: 'Fluturări inverse la aparat', pattern: 'rearDelt', tier: 'isolation', equipment: ['machine'], targets: { rearDelts: 1 }, step: 2.5, techniques: ['drop'],
+    cues: ['Pieptul pe pernă.', 'Brațele aproape drepte, tragi în lateral.', 'Fără să strângi omoplații prea mult: lucrează umărul din spate.'] }),
+  ex({ id: 'face_pull', name: 'Face pull la scripete, cu frânghie', pattern: 'rearDelt', tier: 'isolation', equipment: ['cable'], targets: { rearDelts: 1 }, step: 2.5, techniques: [],
+    cues: ['Scripetele la nivelul feței.', 'Tragi frânghia spre frunte, cu coatele sus.', 'Rotești mâinile spre spate la final.'] }),
+  ex({ id: 'db_reverse_fly', name: 'Fluturări inverse cu gantere, aplecat', pattern: 'rearDelt', tier: 'isolation', equipment: ['db'], targets: { rearDelts: 1 }, step: 2, techniques: [],
+    cues: ['Trunchiul aplecat aproape paralel cu solul, sau pe bancă înclinată.', 'Coatele ușor îndoite.', 'Greutate mică, control.'] }),
+  ex({ id: 'bayesian_curl', name: 'Flexii Bayesian la scripete', pattern: 'biceps', tier: 'isolation', equipment: ['cable'], targets: { biceps: 1 }, step: 1.25, techniques: ['lengthened', 'drop'],
+    cues: ['Cu spatele la scripete, brațul rămâne în urma corpului.', 'Întindere puternică jos.', 'Cotul nu pleacă în față.'], focus: 'Strânge bicepsul ca să miști greutatea.' }),
+  ex({ id: 'incline_curl', name: 'Flexii cu gantere pe bancă înclinată', pattern: 'biceps', tier: 'isolation', equipment: ['db', 'bench'], targets: { biceps: 1 }, step: 2, techniques: ['lengthened'],
+    cues: ['Brațele atârnă în urma corpului.', 'Întindere completă jos.', 'Fără să ridici umerii.'], focus: 'Strânge bicepsul ca să miști greutatea.' }),
+  ex({ id: 'db_curl', name: 'Flexii cu gantere', pattern: 'biceps', tier: 'isolation', equipment: ['db'], targets: { biceps: 1 }, step: 2, techniques: ['lengthened', 'drop'],
+    cues: ['Începi cu brațul mai slab.', 'Coatele lângă corp.', 'Coborâre controlată, completă.'], focus: 'Strânge bicepsul ca să miști greutatea.' }),
+  ex({ id: 'ez_curl', name: 'Flexii cu bara EZ', pattern: 'biceps', tier: 'isolation', equipment: ['barbell'], targets: { biceps: 1 }, step: 2.5, techniques: ['lengthened'],
+    cues: ['Priză relaxată.', 'Bara urcă pe un semicerc.', 'Apasă ușor cu degetul mic.'], focus: 'Strânge bicepsul ca să miști greutatea.' }),
+  ex({ id: 'preacher_curl', name: 'Flexii la pupitru (Scott)', pattern: 'biceps', tier: 'isolation', equipment: ['machine'], targets: { biceps: 1 }, step: 2.5, techniques: ['lengthened', 'drop'],
+    cues: ['Axila lipită de marginea pupitrului.', 'Coborâre aproape completă, controlată.', 'Fără să sari din poziția de jos.'] }),
+  ex({ id: 'hammer_curl', name: 'Flexii ciocan', pattern: 'biceps', tier: 'isolation', equipment: ['db'], targets: { biceps: 0.75 }, step: 2, techniques: [],
+    cues: ['Priză neutră și fermă.', 'Lucrează brahialul și antebrațul.', 'Coatele fixe.'] }),
+  ex({ id: 'oh_cable_ext', name: 'Extensii deasupra capului la scripete', pattern: 'tricepsOH', tier: 'isolation', equipment: ['cable'], targets: { triceps: 1 }, step: 2.5, techniques: ['lengthened', 'stretch', 'drop'],
+    cues: ['Cu spatele la scripete, frânghia în spatele capului.', 'Întindere completă: capul lung al tricepsului lucrează în întindere.', 'Coatele rămân orientate înainte.'], focus: 'Simte cum se întinde tricepsul la revenire.' }),
+  ex({ id: 'db_oh_ext', name: 'Extensii deasupra capului cu ganteră', pattern: 'tricepsOH', tier: 'isolation', equipment: ['db'], targets: { triceps: 1 }, step: 2, techniques: ['stretch'],
+    cues: ['O ganteră ținută cu ambele mâini.', 'Cobori în spatele capului până la întindere.', 'Coatele cât mai fixe.'], focus: 'Simte cum se întinde tricepsul la revenire.' }),
+  ex({ id: 'pressdown', name: 'Extensii la scripete (pressdown)', pattern: 'triceps', tier: 'isolation', equipment: ['cable'], targets: { triceps: 1 }, step: 2.5, techniques: ['drop', 'myo'],
+    cues: ['Coatele lipite de corp.', 'Extensie completă jos.', 'Urci până la aproximativ 90° la cot.'] }),
+  ex({ id: 'kickback', name: 'Kickback la scripete', pattern: 'triceps', tier: 'isolation', equipment: ['cable'], targets: { triceps: 1 }, step: 1.25, techniques: [],
+    cues: ['Trunchiul aplecat, brațul lângă corp.', 'Doar antebrațul se mișcă.', 'Finețe, nu greutate.'] }),
+  ex({ id: 'skull_crusher', name: 'Extensii culcat cu bara EZ', pattern: 'triceps', tier: 'isolation', equipment: ['barbell', 'bench'], targets: { triceps: 1 }, step: 2.5, techniques: [],
+    cues: ['Bara coboară în spatele capului, nu spre frunte.', 'Coatele orientate în sus.', 'Control complet.'] }),
+  ex({ id: 'cable_crunch', name: 'Abdomene la scripete', pattern: 'abs', tier: 'isolation', equipment: ['cable'], targets: { abs: 1 }, step: 2.5, techniques: [],
+    cues: ['Din genunchi, frânghia lângă cap.', 'Rulezi coloana; șoldurile stau pe loc.', 'Nu urca greutatea prea mult: preiau flexorii șoldului.'], focus: 'Strânge abdomenul, ca și cum ai apropia pieptul de bazin.' }),
+  ex({ id: 'leg_raise', name: 'Ridicări de genunchi din atârnare', pattern: 'abs', tier: 'isolation', equipment: ['pullup'], targets: { abs: 1 }, step: 0, techniques: [],
+    cues: ['Varianta cu genunchii îndoiți e potrivită la început; există și pe aparatul cu sprijin pe antebrațe.', 'Rulezi bazinul în sus, nu doar ridici picioarele.', 'Fără balans.'] }),
+  ex({ id: 'reverse_crunch', name: 'Abdomene inverse pe bancă', pattern: 'abs', tier: 'isolation', equipment: ['bench'], targets: { abs: 1 }, step: 0, techniques: [],
+    cues: ['Culcat, te ții de bancă deasupra capului.', 'Ridici bazinul de pe bancă.', 'Cobori încet.'] }),
+  ex({ id: 'plank', name: 'Planșă', pattern: 'abs', tier: 'isolation', equipment: ['bodyweight'], targets: { abs: 0.5 }, step: 0, techniques: [],
+    cues: ['La început 3–4 menținute de 10–15 s.', 'Treci mai departe când ții 60 s într-o singură serie.', 'Fesierii și abdomenul strânse.'] }),
+  ex({ id: 'db_shrug', name: 'Ridicări din umeri cu gantere', pattern: 'traps', tier: 'isolation', equipment: ['db'], targets: { traps: 1 }, step: 2, techniques: ['stretch'],
+    cues: ['Pauză sus.', '1–2 secunde în întindere jos.', 'Curelele ajută la greutăți mari.'], focus: 'Strânge sus, întinde jos.' }),
+  ex({ id: 'abduction', name: 'Abducții la aparat', pattern: 'abduction', tier: 'isolation', equipment: ['machine'], targets: { glutes: 0.5 }, step: 2.5, techniques: ['drop'],
+    cues: ['Te apleci puțin în față: lucrează mai mult fesierul mijlociu.', 'Deschidere completă.', 'Revenire controlată.'] }),
+];
+
+const byId = new Map(EXERCISES.map((e) => [e.id, e]));
+
+export function exerciseById(id: string): Exercise | undefined {
+  return byId.get(id);
+}
+
+export const MUSCLE_NAMES: Record<Muscle, string> = {
+  chest: 'Piept', back: 'Spate', sideDelts: 'Umeri laterali', rearDelts: 'Umeri posteriori', quads: 'Cvadricepși',
+  hamstrings: 'Ischiogambieri', glutes: 'Fesieri', calves: 'Gambe', biceps: 'Biceps', triceps: 'Triceps', abs: 'Abdomen', traps: 'Trapez',
+};
+
+export const MUSCLES: Muscle[] = ['chest', 'back', 'sideDelts', 'rearDelts', 'quads', 'hamstrings', 'glutes', 'calves', 'biceps', 'triceps', 'abs', 'traps'];
+
+/** A record with one value per muscle. */
+export function byMuscle<T>(f: (m: Muscle) => T): Record<Muscle, T> {
+  return {
+    chest: f('chest'), back: f('back'), sideDelts: f('sideDelts'), rearDelts: f('rearDelts'), quads: f('quads'), hamstrings: f('hamstrings'),
+    glutes: f('glutes'), calves: f('calves'), biceps: f('biceps'), triceps: f('triceps'), abs: f('abs'), traps: f('traps'),
+  };
+}
