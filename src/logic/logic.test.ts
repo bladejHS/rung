@@ -299,10 +299,11 @@ test('a backup is parsed field by field, and what the app no longer keeps is dro
   assert.deepEqual(s.cardio, { '2027-01-01': 40 });
   assert.equal(s.logs['a']?.entries[0]?.sets[0]?.rpe, null);
   assert.equal(s.logs['a']?.light, false);
-  assert.deepEqual(s.auto, { program: true, sets: {}, block: '', since: '', changes: [] });
+  assert.deepEqual(s.auto, { program: true, food: '', sets: {}, block: '', since: '', changes: [] });
+  assert.deepEqual([parseState({ auto: { food: 'cut' } }).auto.food, parseState({ auto: { food: 'x' } }).auto.food], ['cut', '']);
   assert.equal(parseState({ book: { n: 7 } }).auto.program, false, 'an older save that follows a program picked it by hand');
   assert.deepEqual(parseState({ auto: { program: true, sets: { a: { by: 1, until: '' }, b: { by: 'x' } }, changes: [{ id: '1', date: '2027-01-01', kind: 'sets' }, { id: '2', date: '2027-01-01', kind: 'zz' }] } }).auto,
-    { program: true, sets: { a: { by: 1, until: '' } }, block: '', since: '', changes: [{ id: '1', date: '2027-01-01', kind: 'sets', slot: '', text: '', why: '', before: '', undone: false }] });
+    { program: true, food: '', sets: { a: { by: 1, until: '' } }, block: '', since: '', changes: [{ id: '1', date: '2027-01-01', kind: 'sets', slot: '', text: '', why: '', before: '', undone: false }] });
   assert.equal(parseState({ auto: { changes: [{ id: '1', date: '2026-12-23', kind: 'program', text: 'Programul 15 din carte: sus / jos + împins / tras / picioare, 5 zile' }] } }).auto.changes[0]?.text, 'Programul 15 din carte: Upper/Lower + Push/Pull/Legs, 5 zile');
   assert.equal(s.profile?.why, '');
   assert.equal(s.early, null);

@@ -1,7 +1,8 @@
 /* The link with NUTRIX: one code, made here with a tap and pasted once there. From then on NUTRIX sees the training and
-   feeds for it, the last weigh-in from NUTRIX becomes the body weight here, and the log has a copy in the cloud. */
-import { signsNow } from '../logic/autopilot.ts';
-import { isRecord, lastWeighIn, linkCode, newCode, normalizeCode, pull, push, setLinkCode, setSyncInfo, syncInfo } from '../logic/cloud.ts';
+   feeds for it, the last weigh-in from NUTRIX becomes the body weight here, the goal follows the food, and the log has a
+   copy in the cloud. */
+import { followFood, signsNow } from '../logic/autopilot.ts';
+import { foodNow, isRecord, lastWeighIn, linkCode, newCode, normalizeCode, pull, push, setLinkCode, setSyncInfo, syncInfo } from '../logic/cloud.ts';
 import { buildFeed, type Feed } from '../logic/feed.ts';
 import { weekOf, type WeekPlan } from '../logic/generator.ts';
 import { parseState, type State } from '../logic/store.ts';
@@ -67,15 +68,24 @@ function adopt(copy: Copy): void {
   setSyncInfo({ modified: copy.at, pushed: copy.at, at: Date.now() });
 }
 
-/** NUTRIX's last weigh-in, when it is newer than the one already taken: a weight typed here by hand stays until then. */
-async function takeWeight(code: string): Promise<boolean> {
-  const w = lastWeighIn(await pull('nutrix', code));
-  if (!w || !state.profile || occupied() || linkCode() !== code || w.date <= syncInfo().kgDay) return false;
-  setSyncInfo({ kgDay: w.date });
-  if (state.profile.weightKg === w.kg) return false;
-  state.profile.weightKg = w.kg;
-  commit();
-  return true;
+/** What NUTRIX knows better: the last weigh-in, when it is newer than the one already taken (a weight typed here by hand
+ *  stays until then), and whether the food is in a deficit. */
+async function takeNews(code: string): Promise<boolean> {
+  const row = await pull('nutrix', code), p = state.profile;
+  if (!p || occupied() || linkCode() !== code) return false;
+  const w = lastWeighIn(row), food = foodNow(row);
+  let news = false;
+  if (w && w.date > syncInfo().kgDay) {
+    setSyncInfo({ kgDay: w.date });
+    if (p.weightKg !== w.kg) { p.weightKg = w.kg; news = true; }
+  }
+  if (food && food !== state.auto.food) {
+    const c = followFood(state, food, today());
+    if (c) toast(`${c.text}.`);
+    news = true;
+  }
+  if (news) commit();
+  return news;
 }
 
 export async function syncNow(): Promise<void> {
@@ -86,7 +96,7 @@ export async function syncNow(): Promise<void> {
     if (!occupied()) {
       const cloud = savedIn(await pull('rung', code)), info = syncInfo();
       if (cloud && linkCode() === code && !occupied() && cloud.at > info.pushed && cloud.at > info.modified) { adopt(cloud); news = true; toast('Am adus datele noi din cloud.'); }
-      news = (await takeWeight(code)) || news;
+      news = (await takeNews(code)) || news;
     }
     if (unsent) setSyncInfo({ modified: Date.now() });
     const info = syncInfo();
@@ -117,7 +127,7 @@ export function cloudHtml(): string {
       <div class="btns"><button class="primary" data-cloud="remote">Datele din cloud</button><button class="ghost" data-cloud="local">Datele de pe telefon</button><button class="ghost" data-cloud="cancel">Renunț</button></div></section>`;
   }
   const code = linkCode(), info = syncInfo(), err = ui.err ? `<p class="warn">${esc(ui.err)}</p>` : '';
-  if (!code) return `<section class="sect" data-in data-key="cloud"><h2>Legătura cu NUTRIX</h2><p class="hint">Aplicațiile rămân separate. Legate, NUTRIX vede ce antrenamente ai și ce ai făcut și îți potrivește mâncarea, iar ultima cântărire din NUTRIX ajunge singură aici. Jurnalul, somnul și răspunsurile tale se salvează și în cloud, sub un cod pe care îl ai doar tu.</p>
+  if (!code) return `<section class="sect" data-in data-key="cloud"><h2>Legătura cu NUTRIX</h2><p class="hint">Aplicațiile rămân separate. Legate, NUTRIX vede ce antrenamente ai și ce ai făcut și îți potrivește mâncarea, iar ultima cântărire din NUTRIX ajunge singură aici. Tot singur se schimbă și obiectivul, când intri în deficit sau ieși din el. Jurnalul, somnul și răspunsurile tale se salvează și în cloud, sub un cod pe care îl ai doar tu.</p>
     <div class="btns"><button class="primary" data-cloud="make">Fă codul și copiază-l</button>${ui.other ? '' : '<button class="ghost" data-cloud="other">Am deja un cod RUNG</button>'}</div>${ui.other ? codeForm() : ''}${err}</section>`;
   return `<section class="sect" data-in data-key="cloud"><h2>Legătura cu NUTRIX</h2>
     <div class="item"><span class="txt">Cod</span><span class="end code"><b>${esc(code)}</b></span></div>

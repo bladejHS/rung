@@ -1,16 +1,20 @@
-/* What NUTRIX reads from RUNG: the training of last week, this one and the next two, day by day, and what was really done.
-   Same shape as HYBRID's feed, with NUTRIX's kinds: workout, run, walk. Pure. */
+/* What NUTRIX reads from RUNG: the training of last week, this one and the next two, day by day, what was really done, the
+   nights slept and where strength is going. Same shape as HYBRID's feed, with NUTRIX's kinds: workout, run, walk. Pure. */
+import { bigLifts } from './autopilot.ts';
 import { planCardio } from './cardio.ts';
 import { addDays, mondayOf, weekdayOf } from './dates.ts';
 import { forWeek, mainMuscle, sessionMinutes, type Program, type SessionPlan, type WeekPlan } from './generator.ts';
 import { CARDIO_NAMES, type CardioKind, type Profile } from './profile.ts';
+import { historyOf, strengthChange } from './progress.ts';
 import type { SessionLog } from './store.ts';
 import { worked, type DayPlan } from './week.ts';
 
 export interface FeedSession { id: string; name: string; kind: 'workout' | 'run' | 'walk'; min: number }
 export interface FeedLog { block: string; name: string; kind: FeedSession['kind']; min: number; rpe?: number }
 export interface FeedDay { title: string; rest: boolean; easy: boolean; sessions: FeedSession[] }
-export interface Feed { v: 1; today: string; start: string; days: Record<string, FeedDay>; log: Record<string, FeedLog[]>; sleep: Record<string, number> }
+export interface Feed { v: 1; today: string; start: string; days: Record<string, FeedDay>; log: Record<string, FeedLog[]>; sleep: Record<string, number>;
+  /** The big lifts, %: the last four weeks against the four before. */
+  strength: number | null }
 
 export interface FeedInput {
   today: string; start: string; profile: Profile; program: Program;
@@ -89,5 +93,6 @@ export function buildFeed(x: FeedInput): Feed {
     }
   }
   const since = addDays(monday, -7);
-  return { v: 1, today: x.today, start: x.start, days, log, sleep: Object.fromEntries(Object.entries(x.sleep).filter(([d]) => d >= since)) };
+  const strength = strengthChange(bigLifts(x.program).map(({ e }) => historyOf(e, x.logs, x.profile.weightKg)), x.today);
+  return { v: 1, today: x.today, start: x.start, days, log, sleep: Object.fromEntries(Object.entries(x.sleep).filter(([d]) => d >= since)), strength };
 }

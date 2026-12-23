@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lastWeighIn, newCode, normalizeCode } from './cloud.ts';
+import { foodNow, lastWeighIn, newCode, normalizeCode } from './cloud.ts';
 import { addDays } from './dates.ts';
 import { buildFeed, legDay, minutesIn, type FeedInput } from './feed.ts';
 import { generate, weekOf } from './generator.ts';
@@ -72,6 +72,28 @@ test('cardio done is logged with its own minutes', () => {
   const f = buildFeed(input([], { cardio: { '2027-01-06': 40 } }));
   assert.equal(f.log['2027-01-06']?.[0]?.min, 40);
   assert.equal(f.log['2027-01-06']?.[0]?.block, f.days['2027-01-06']?.sessions[0]?.id);
+});
+
+test('strength goes along once the big lifts have four weeks on each side', () => {
+  const at = (week: number, kg: number) => ['UP1', 'LO1'].map((id, i) => { const l = log(id, addDays(MON, week * 7 + i - 56)); l.entries.forEach((e) => e.sets.forEach((s) => { s.kg = kg; })); return l; });
+  const weeks = (kg: (w: number) => number) => buildFeed(input(Array.from({ length: 8 }, (_, w) => at(w, kg(w))).flat())).strength;
+  assert.equal(buildFeed(input(at(7, 50))).strength, null, 'one week says nothing');
+  assert.equal(weeks(() => 50), 0);
+  const up = weeks((w) => 50 + w * 2.5), down = weeks((w) => 70 - w * 2.5);
+  assert.ok(up != null && up > 10, String(up));
+  assert.ok(down != null && down < -8, String(down));
+  const typo = Array.from({ length: 8 }, (_, w) => at(w, 50)).flat(), sets = typo.at(-1)?.entries[0]?.sets ?? [];
+  sets.forEach((s) => { s.kg = 500; });
+  assert.equal(buildFeed(input(typo)).strength, 0, 'a weight typed wrong on one lift moves nothing');
+});
+
+test('the food in NUTRIX: a deficit, its rest at maintenance, or out of it', () => {
+  const row = (plan: unknown) => ({ v: 1, state: { plan } });
+  assert.equal(foodNow(row({ phase: 'cut' })), 'cut');
+  assert.equal(foodNow(row({ phase: 'maintain', holdUntil: '2027-02-01' })), 'cut');
+  assert.equal(foodNow(row({ phase: 'maintain' })), 'hold');
+  assert.equal(foodNow(row({ phase: 'maintain', gain: 'lean' })), 'hold');
+  for (const bad of [null, {}, row(null), row({ phase: 'x' })]) assert.equal(foodNow(bad), null);
 });
 
 test('link codes: made, typed loosely, refused when wrong', () => {

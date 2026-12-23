@@ -120,7 +120,7 @@ function parseAuto(v: unknown, book: State['book']): Auto {
     const kind = CHANGE_KINDS.find((k) => k === c['kind']);
     return kind && str(c['id']) && str(c['date']) ? [{ id: str(c['id']), date: str(c['date']), kind, slot: str(c['slot']), text: kind === 'program' ? inEnglish(str(c['text'])) : str(c['text']), why: str(c['why']), before: str(c['before']), undone: c['undone'] === true }] : [];
   });
-  return { ...auto, program: v['program'] !== false, block: str(v['block']), since: str(v['since']), changes };
+  return { ...auto, program: v['program'] !== false, food: v['food'] === 'cut' || v['food'] === 'hold' ? v['food'] : '', block: str(v['block']), since: str(v['since']), changes };
 }
 
 export function parseState(raw: unknown): State {

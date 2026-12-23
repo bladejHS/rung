@@ -218,6 +218,19 @@ export function stallCause(f: StallFacts): StallCause {
   return 'volume';
 }
 
+/** Where strength is going, for NUTRIX: each lift's last four weeks against the four before, %, and of all these the one in
+ *  the middle, so a weight typed wrong moves nothing. Null until two lifts were trained in both stretches. */
+export function strengthChange(lifts: Done[][], today: string): number | null {
+  const from = addDays(today, -28), before = addDays(from, -28);
+  const moved = lifts.flatMap((h) => {
+    const now = h.filter((d) => d.date > from && d.date <= today), then = h.filter((d) => d.date > before && d.date <= from);
+    const base = usualBest(then);
+    return now.length >= 2 && then.length >= 2 && base > 0 ? [(usualBest(now) / base - 1) * 100] : [];
+  }).sort((a, b) => a - b);
+  const low = moved[Math.floor((moved.length - 1) / 2)], high = moved[Math.floor(moved.length / 2)];
+  return moved.length >= 2 && low != null && high != null ? Math.round((low + high) * 5) / 10 : null;
+}
+
 /** Strength change, %, between the first and the last two sessions of a list. */
 export function strengthTrend(history: Done[]): number | null {
   if (history.length < 3) return null;

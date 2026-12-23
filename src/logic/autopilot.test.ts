@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { answer, applyMove, canUndo, decide, follow, pickProgram, signsNow, stalls, undoChange, withShifts, type Situation } from './autopilot.ts';
+import { answer, applyMove, canUndo, decide, follow, followFood, freshAuto, pickProgram, signsNow, stalls, undoChange, withShifts, type Situation } from './autopilot.ts';
 import type { BookPack } from './book.ts';
 import { cardioCount, cardioMinutes, planCardio } from './cardio.ts';
 import { addDays, mondayOf } from './dates.ts';
@@ -14,7 +14,7 @@ const user: Profile = { ...blankProfile(), level: 'intermediate', days: 4, weekd
 
 /** The state after the questionnaire, with the autopilot already over its first look. */
 function fresh(profile: Partial<Profile> = {}): State {
-  return { ...emptyState(), profile: { ...user, ...profile }, start: START, auto: { program: true, sets: {}, block: START, since: START, changes: [] } };
+  return { ...emptyState(), profile: { ...user, ...profile }, start: START, auto: { ...freshAuto(), block: START, since: START } };
 }
 
 const programOf = (st: State, today: string): Program => withShifts(generate(st.profile ?? user, st.swaps), st.auto.sets, today);
@@ -260,6 +260,33 @@ test('the app follows the program that suits the answers, until the user picks o
   follow(st, { n: 6, weekdays: [0, 1, 3, 4] }, now);
   st.auto.program = false;
   assert.equal(pickProgram(st, pack), null);
+});
+
+test('the goal follows the food in NUTRIX, only when it changes there, and never over strength', () => {
+  const st = fresh({ goal: 'fatloss', job: 'desk' });
+  assert.equal(followFood(st, 'cut', START), null, 'already the goal: nothing to say');
+  const out = followFood(st, 'hold', addDays(START, 7));
+  assert.equal(st.profile?.goal, 'muscle');
+  assert.match(out?.why ?? '', /3 ședințe/);
+  assert.equal(followFood(st, 'hold', addDays(START, 8)), null);
+  if (st.profile) st.profile.goal = 'fatloss';
+  assert.equal(followFood(st, 'hold', addDays(START, 9)), null, 'picked by the user meanwhile: it stays');
+  const back = followFood(fresh({ goal: 'muscle' }), 'cut', START);
+  assert.deepEqual([back?.kind, back?.before], ['goal', 'muscle']);
+  const strong = fresh({ goal: 'strength' });
+  assert.equal(followFood(strong, 'cut', START), null);
+  assert.equal(strong.profile?.goal, 'strength');
+});
+
+test('the goal goes back with one tap and waits for the next change of the food', () => {
+  const st = fresh({ goal: 'fatloss' });
+  followFood(st, 'cut', START);
+  const c = followFood(st, 'hold', addDays(START, 7));
+  assert.ok(c && canUndo(st, c, addDays(START, 7)));
+  undoChange(st, c.id, addDays(START, 7));
+  assert.equal(st.profile?.goal, 'fatloss');
+  assert.equal(followFood(st, 'hold', addDays(START, 8)), null);
+  assert.deepEqual(step(st, addDays(START, 8)), [], 'nothing else moves with it: the program and its block stay');
 });
 
 /* ── the week ── */

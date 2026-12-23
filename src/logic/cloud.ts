@@ -1,6 +1,8 @@
 /* RUNG ↔ NUTRIX through Supabase, without accounts: the user makes a random link code with one tap and pastes it once in
    NUTRIX. The cloud keeps one row per code and app, reachable only through sync_put / sync_get, which store the code's
    SHA-256. */
+import type { Food } from './autopilot.ts';
+
 const CLOUD_URL = 'https://djbxltgdxaxvuvxdaivx.supabase.co';
 const API_KEY = 'sb_publishable_xBN03Tq9_tLZy2hNtgkEUA_jtDF0wr8';
 const CODE_KEY = 'rung:link';
@@ -63,6 +65,15 @@ export async function pull(app: App, code: string): Promise<Record<string, unkno
 
 export async function push(data: unknown, code: string): Promise<void> {
   await rpc('sync_put', { p_key: code, p_app: ROW.rung, p_data: data });
+}
+
+/** Whether the food is in a deficit, from NUTRIX's row. Its few weeks at maintenance in the middle of a cut (`holdUntil`)
+ *  are a rest on the same road. */
+export function foodNow(row: unknown): Food | null {
+  const plan = isRecord(row) && isRecord(row['state']) ? row['state']['plan'] : null;
+  if (!isRecord(plan)) return null;
+  if (plan['phase'] === 'cut' || str(plan['holdUntil'])) return 'cut';
+  return plan['phase'] === 'maintain' ? 'hold' : null;
 }
 
 /** The latest weigh-in in NUTRIX's row. */

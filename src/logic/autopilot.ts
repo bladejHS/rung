@@ -2,19 +2,20 @@
    suits the answers, answers the stall chart of chapter 8 for each big lift, starts a deload when two signs show at once
    (chapter 13), swaps the accessories that stopped gaining when a block starts (chapter 7), puts pull-ups on the machine or
    takes them off it (chapter 4), starts the block over after a long break, moves a beginner who stopped gaining from one
-   session to the next up a level (chapter 1), and takes a day off a program nobody keeps. Every change says why and can be
-   undone. Pure: it only reads and writes the state. */
+   session to the next up a level (chapter 1), takes a day off a program nobody keeps, and lets the goal follow the food in
+   NUTRIX. Every change says why and can be undone. Pure: it only reads and writes the state. */
 import { byMuscle, exerciseById, type Exercise } from '../data/exercises.ts';
 import type { BookPack } from './book.ts';
 import { bookWeekdays, programByNumber, recommend, show, splitName } from './bookprogram.ts';
+import { cardioCount } from './cardio.ts';
 import { addDays, dateRo, daysBetween, mondayOf, weekdayOf } from './dates.ts';
 import { mainMuscle, ruledOut, weeklyVolume, whyNot, type PlannedExercise, type Program, type WeekPlan } from './generator.ts';
-import { defaultWeekdays, LEVEL_NAMES, type Level, type Profile } from './profile.ts';
+import { defaultWeekdays, GOAL_NAMES, LEVEL_NAMES, type Goal, type Level, type Profile } from './profile.ts';
 import { bestE1rm, historyOf, plateau, ROTATE_AFTER, ROTATE_ANYWAY, STALL_WEEKS, stallCause, weeksInUse, type Done, type StallCause, type StallFacts } from './progress.ts';
 import { DELOAD_SIGNS, earlyDeload, falling, measuredSigns, nightsNow } from './recovery.ts';
 import type { SessionLog, State } from './store.ts';
 
-export const CHANGE_KINDS = ['program', 'sets', 'swap', 'deload', 'level', 'days', 'restart'] as const;
+export const CHANGE_KINDS = ['program', 'sets', 'swap', 'deload', 'level', 'days', 'restart', 'goal'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /** One thing the app changed by itself: what, why, and what was there before, to be able to go back. */
@@ -23,9 +24,14 @@ export interface Change { id: string; date: string; kind: ChangeKind; slot: stri
 /** Sets added to an exercise or taken from it; `until` is empty for a change that stays. */
 export interface SetShift { by: number; until: string }
 
+/** What the food is for, as NUTRIX has it: a deficit, or holding the weight and gaining. */
+export type Food = 'cut' | 'hold';
+
 export interface Auto {
   /** The app picks the program; false once the user picked one. */
   program: boolean;
+  /** The food when NUTRIX was last read; empty without the link. */
+  food: Food | '';
   /** By slot. */
   sets: Record<string, SetShift>;
   /** The first day of the last block looked over. */
@@ -35,7 +41,7 @@ export interface Auto {
   changes: Change[];
 }
 
-export const freshAuto = (): Auto => ({ program: true, sets: {}, block: '', since: '', changes: [] });
+export const freshAuto = (): Auto => ({ program: true, food: '', sets: {}, block: '', since: '', changes: [] });
 
 /** Everything a decision is made from. `program` already carries the set changes made before. */
 export interface Situation {
@@ -61,6 +67,7 @@ export type Move =
   | ({ kind: 'deload' } & Said)
   | ({ kind: 'level'; level: Level } & Said)
   | ({ kind: 'days'; days: number; weekdays: number[] } & Said)
+  | ({ kind: 'goal'; goal: Goal } & Said)
   | ({ kind: 'sets'; slot: string; by: number; until: string } & Said)
   | ({ kind: 'swap'; slot: string; to: string } & Said);
 
@@ -299,6 +306,22 @@ export function pickProgram(st: State, pack: BookPack | null): Move | null {
   };
 }
 
+/** When NUTRIX goes into a deficit or out of it, the goal here goes along, and the easy cardio with it (chapter 14). Only at
+ *  that moment: a goal the user picks afterwards stays, and strength is never touched. Returns what changed. */
+export function followFood(st: State, food: Food, today: string): Change | null {
+  const p = st.profile;
+  if (!p || st.auto.food === food) return null;
+  st.auto.food = food;
+  const goal: Goal = food === 'cut' ? 'fatloss' : 'muscle';
+  if (p.goal === goal || p.goal === 'strength') return null;
+  const n = cardioCount({ goal, job: p.job }, false), rides = `${many(n, 'ședință', 'ședințe')} pe săptămână`;
+  applyMove(st, {
+    kind: 'goal', goal, text: `Obiectivul tău: ${GOAL_NAMES[goal].toLowerCase()}`,
+    why: food === 'cut' ? `În NUTRIX ești în deficit, iar atunci ajută mai mult cardio ușor: ${rides}.` : `În NUTRIX ai ieșit din deficit, așa că ajunge mai puțin cardio ușor: ${rides}.`,
+  }, today, st.auto.block);
+  return st.auto.changes.at(-1) ?? null;
+}
+
 /* ── doing and undoing ── */
 
 /** Starts a book program this Monday, or goes back to the app's own with null. */
@@ -342,6 +365,11 @@ export function applyMove(st: State, m: Move, today: string, block: string): voi
       before = `${p.days}|${p.weekdays.join(',')}`;
       p.days = m.days; p.weekdays = m.weekdays;
       break;
+    case 'goal':
+      if (!p) return;
+      before = p.goal;
+      p.goal = m.goal;
+      break;
     case 'sets': {
       const old = st.auto.sets[m.slot];
       before = old ? `${old.by}|${old.until}` : '';
@@ -369,6 +397,7 @@ export function canUndo(st: State, c: Change, today: string): boolean {
     case 'sets': return shiftOf(st.auto.sets, c.slot, today) !== 0;
     case 'swap': return (st.swaps[c.slot] ?? '') !== c.before;
     case 'level': case 'days': return true;
+    case 'goal': return st.profile?.goal !== c.before;
     default: return false;
   }
 }
@@ -381,6 +410,7 @@ export function undoChange(st: State, id: string, today: string): void {
   if (c.kind === 'deload' && st.early) { st.start = st.early.start; st.early = null; }
   if (c.kind === 'level') p.level = a === 'beginner' || a === 'advanced' ? a : 'intermediate';
   if (c.kind === 'days') { p.days = Number(a); p.weekdays = b.split(',').map(Number); }
+  if (c.kind === 'goal') p.goal = a === 'fatloss' || a === 'strength' ? a : 'muscle';
   if (c.kind === 'sets') { if (a) st.auto.sets[c.slot] = { by: Number(a), until: b }; else delete st.auto.sets[c.slot]; }
   if (c.kind === 'swap') { if (c.before) st.swaps[c.slot] = c.before; else delete st.swaps[c.slot]; }
   // the refusal counts from the day it was undone
