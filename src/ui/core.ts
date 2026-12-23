@@ -107,7 +107,14 @@ export const DAY_SHORT = ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D'];
 
 export { dateRo };
 
+/** The six photos and their crops, with the part of each that must stay in the frame. */
+const PHOTOS: Record<string, string> = {
+  barbell: '43% 6%', plate: '36% 18%', runner: '58% 62%', road: '22% 14%', forest: '60% 60%', handstand: '50% 26%', balance: '46% 70%', turf: '34% 78%',
+  lanes: '40% 70%', rack: '62% 60%', boxer: '64% 60%', gloves: '40% 12%', night: '92% 66%', ridge: '74% 88%', watch: '10% 26%',
+};
 export const photo = (name: string) => `${import.meta.env.BASE_URL}photos/${name}.webp`;
+/** A photo that fills its box. */
+export const picture = (name: string) => `<img src="${photo(name)}" alt="" decoding="async" draggable="false" style="object-position:${PHOTOS[name] ?? '50% 50%'}">`;
 
 export function parseNum(v: FormDataEntryValue | null | undefined): number {
   const n = Number(String(v ?? '').replace(',', '.').trim());
@@ -137,22 +144,40 @@ export function toast(text: string): void {
   toastTimer = window.setTimeout(() => el.classList.remove('on'), 3200);
 }
 
-/** A screen's top: a photo with the title over it. */
-export function hero(img: string, kicker: string, title: string, sub = ''): string {
-  return `<header class="hero" style="--img:url('${photo(img)}')"><div class="hero-in"><span class="kicker">${esc(kicker)}</span><h1>${esc(title)}</h1>${sub ? `<p>${sub}</p>` : ''}</div></header>`;
+const SLATS = `<i class="slats" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<b style="--i:${i}"></b>`).join('')}</i>`;
+/** The photo at the top of a screen: it opens rung by rung, from the bottom up. */
+export const heroPhoto = (name: string) => `<div class="ph">${picture(name)}${SLATS}</div>`;
+
+/** Each word of a title rises out of its own line. */
+export const words = (text: string) => text.split(' ').map((w, i) => `<span class="w"><span style="--i:${i}">${esc(w)}</span></span>`).join(' ');
+
+/** A screen's top: a photo with the title over it, and a line above only when it says something the title does not. */
+export function hero(img: string, title: string, sub = '', over = '', kind = ''): string {
+  return `<header class="hero ${kind}">${heroPhoto(img)}<div class="hero-in">${over ? `<p class="over">${esc(over)}</p>` : ''}<h1 aria-label="${esc(title)}">${words(title)}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div></header>`;
 }
 
-/** A progress ring, 0–1. */
-export function ring(value: number, label: string, sub: string, size = 120): string {
-  const r = size / 2 - 8, c = 2 * Math.PI * r;
-  const v = Math.max(0, Math.min(1, value));
-  return `<div class="ring" style="width:${size}px;height:${size}px"><svg viewBox="0 0 ${size} ${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="track"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" class="bar" style="--c:${c};--o:${c * (1 - v)}" stroke-dasharray="${c}" stroke-dashoffset="${c}"/></svg><div class="ring-in"><b>${label}</b><span>${esc(sub)}</span></div></div>`;
+/** Progress as rungs: how many are climbed, and the one being climbed now. */
+export function rungs(total: number, done: number, now = false): string {
+  return `<i class="rungs" role="img" aria-label="${done} din ${total}">${Array.from({ length: total }, (_, i) => `<b class="${i < done ? 'on' : now && i === done ? 'now' : ''}" style="--i:${i}"></b>`).join('')}</i>`;
 }
 
-/** Line chart of a series, as an inline SVG. */
-export function spark(values: number[], w = 320, h = 90): string {
-  if (values.length < 2) return '';
-  const lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1;
-  const pts = values.map((v, i) => `${(i / (values.length - 1)) * (w - 8) + 4},${h - 6 - ((v - lo) / span) * (h - 12)}`).join(' ');
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts}" pathLength="1"/></svg>`;
+/** A number that counts up when it comes into view. */
+export const count = (v: number, digits = 0) => `<span data-count="${v}" data-digits="${digits}">${v.toLocaleString('ro-RO', { minimumFractionDigits: digits, maximumFractionDigits: digits })}</span>`;
+
+export interface Point { value: number; label: string; day: string }
+/** A line over time that draws itself and can be read with the finger. */
+export function chart(points: Point[], kind: 'big' | 'mini' = 'big'): string {
+  if (points.length < 2) return '';
+  const values = points.map((p) => p.value), lo = Math.min(...values), hi = Math.max(...values), span = hi - lo || 1;
+  const [top, foot] = kind === 'big' ? [10, 86] : [14, 86];
+  const at = points.map((p, i) => ({ x: (i / (points.length - 1)) * 100, y: foot - ((p.value - lo) / span) * (foot - top) }));
+  const line = at.map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(' '), last = at.at(-1);
+  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${kind === 'big' ? `<polygon points="0,100 ${line} 100,100"/>` : ''}<polyline points="${line}" pathLength="1"/></svg><i class="end" style="top:${last?.y.toFixed(1)}%"></i>`;
+  if (kind === 'mini') return `<span class="chart mini">${svg}</span>`;
+  const data = points.map((p, i) => `${at[i]?.x.toFixed(1)}~${at[i]?.y.toFixed(1)}~${p.label}~${p.day}`).join('|');
+  return `<div class="chart" data-points="${esc(data)}">${svg}<i class="hair"></i><span class="tip-at"></span></div>`;
 }
+
+export const CHEVRON = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>';
+export const TICK = '<svg class="ok-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3 8.7-9.6" pathLength="1"/></svg>';
+export const SWAP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14m-4-4 4 4-4 4M20 16H6m4-4-4 4 4 4"/></svg>';

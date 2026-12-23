@@ -4,7 +4,7 @@ import { emptyState, parseState, type State } from '../logic/store.ts';
 import { linkCode, setLinkCode } from '../logic/cloud.ts';
 import { forgetBook, lockHtml } from './book.ts';
 import { cloudHtml } from './cloud.ts';
-import { commit, esc, go, hero, library, n1, parseNum, program, render, state, toast, today } from './core.ts';
+import { commit, dateRo, esc, go, hero, library, n1, parseNum, program, render, state, toast, today } from './core.ts';
 import { pilot } from './pilot.ts';
 import { resetQuiz } from './quiz.ts';
 
@@ -13,28 +13,26 @@ declare const __BUILD__: string;
 export function settingsHtml(): string {
   const p = state.profile, prog = program();
   if (!p || !prog) return '';
-  return `${hero('dumbbell', 'Setări', 'Datele tale', linkCode() ? 'Pe acest telefon, cu o copie în cloud sub codul tău.' : 'Totul stă pe acest telefon. Descarcă un backup din când în când.')}
+  const row = (name: string, value: string) => `<div class="item"><span class="txt">${name}</span><span class="end say"><b>${value}</b></span></div>`;
+  return `${hero('rack', 'Setări', linkCode() ? 'Datele stau pe acest telefon, cu o copie în cloud sub codul tău.' : 'Totul stă pe acest telefon. Descarcă o copie de rezervă din când în când.')}
   <div class="pad">
-    <section class="card rise"><h2>Profilul</h2>
-      <div class="line"><span>Nivel</span><b>${LEVEL_NAMES[p.level]}</b></div>
-      <div class="line"><span>Obiectiv</span><b>${GOAL_NAMES[p.goal]}</b></div>
-      <div class="line"><span>Program</span><b>${prog.book ? `${prog.book.n} din carte: ` : ''}${esc(prog.split.name)}</b></div>
-      <div class="line"><span>Cine alege programul</span><b>${state.auto.program ? 'aplicația' : 'tu'}</b></div>
-      <form class="inline kg" data-form="bodykg"><label for="bodykg">Greutatea corpului, kg</label><input id="bodykg" name="kg" inputmode="decimal" value="${n1(p.weightKg)}"><button class="ghost small">Păstrează</button></form>
-      <p class="hint">Contează doar la exercițiile în care ridici și corpul: tracțiuni, flotări la paralele, aparatul asistat.</p>
+    <section class="sect" data-in><h2>Profilul</h2>
+      ${row('Nivel', LEVEL_NAMES[p.level])}${row('Obiectiv', GOAL_NAMES[p.goal])}${row('Program', `${prog.book ? `${prog.book.n} din carte, ` : ''}${esc(prog.split.name)}`)}${row('Cine alege programul', state.auto.program ? 'Aplicația' : 'Tu')}
+      <form class="item kg" data-form="bodykg"><label class="txt" for="bodykg">Greutatea, kg</label><input id="bodykg" name="kg" inputmode="decimal" autocomplete="off" value="${n1(p.weightKg)}"><button class="ghost small">Păstrează</button></form>
+      <p class="hint">Contează doar la exercițiile în care ridici și corpul: Pull-Up, Dip și aparatul asistat.</p>
       <button class="primary wide" data-redo>Refă chestionarul</button>
-      <p class="hint">Jurnalul, greutățile și treptele parcurse rămân. Dacă răspunsurile cer alt program, trec singur pe el; altfel blocul continuă.</p></section>
-    ${library.pack ? `<section class="card rise"><h2>Cartea</h2><p class="hint">Deschisă pe acest telefon: ${library.pack.chapters.length} capitole și ${library.pack.programs.length} de programe. Nu intră în backup.</p>
-      <div class="btns"><a class="ghost" href="#/cartea">Capitolele</a><a class="ghost" href="#/books">Programele</a><button class="ghost" data-forget>Șterge cartea de aici</button></div></section>` : lockHtml('Cartea e încuiată pe acest telefon')}
+      <p class="hint">Jurnalul, greutățile și treptele citite rămân. Dacă răspunsurile cer alt program, trec singur pe el; altfel blocul continuă.</p></section>
     ${cloudHtml()}
-    <section class="card rise"><h2>Backup</h2><p class="hint">${state.backedUp ? `Ultimul backup: ${esc(state.backedUp)}.` : 'Niciun backup până acum.'}</p>
-      <div class="btns"><button class="primary" data-export>Descarcă backup</button><label class="ghost file">Încarcă backup<input type="file" id="imp" accept="application/json"></label></div></section>
-    <section class="card rise"><h2>Pornire de la zero</h2><p class="hint">Șterge tot de pe acest telefon. ${linkCode() ? 'Copia din cloud rămâne sub codul de mai sus: notează-l dacă vrei datele înapoi.' : 'Descarcă întâi un backup.'}</p><button class="danger wide" data-reset>Șterge toate datele</button></section>
-    <section class="card src rise"><h2>Surse</h2>
+    <section class="sect" data-in><h2>Copia de rezervă</h2><p class="hint">${state.backedUp ? `Ultima: ${esc(dateRo(state.backedUp))}.` : 'Nu ai făcut nicio copie până acum.'}</p>
+      <div class="btns"><button class="primary" data-export>Descarcă</button><label class="ghost file">Încarcă una<input type="file" id="imp" accept="application/json"></label></div></section>
+    ${library.pack ? `<section class="sect" data-in><h2>Cartea</h2><p class="hint">Deschisă pe acest telefon: ${library.pack.chapters.length} capitole și ${library.pack.programs.length} de programe. Nu intră în copia de rezervă.</p>
+      <div class="btns"><a class="ghost" href="#/cartea">Capitolele</a><a class="ghost" href="#/books">Programele</a></div><button class="link" data-forget>Șterge cartea de pe acest telefon</button></section>` : lockHtml('Cartea e încuiată pe acest telefon')}
+    <section class="sect" data-in><h2>Pornire de la zero</h2><p class="hint">Șterge tot de pe acest telefon. ${linkCode() ? 'Copia din cloud rămâne sub codul de mai sus: notează-l dacă vrei datele înapoi.' : 'Descarcă întâi o copie de rezervă.'}</p><button class="danger wide" data-reset>Șterge toate datele</button></section>
+    <section class="sect src" data-in><h2>Surse</h2>
       <p>Principiile de antrenament, volumul, efortul, progresia, pauzele, periodizarea și cardio-ul: <i>The Muscle Ladder</i> (Jeff Nippard, 2024). Pilonul, secvența de încordare și variatorul de tensiune: capitolele bonus din <i>Pain-Free Performance</i> (John Rusin și Glen Cordoza, 2025). Partea publică e reformulată. Capitolele punct cu punct și cele 20 de programe copiate din tabele sunt publicate criptat, pentru uzul personal al celui care are cartea și codul.</p>
-      <p>Fotografiile sunt generate cu inteligență artificială pentru această aplicație. Stilul vizual e inspirat din tendințele de design pentru aplicații de fitness de pe Pinterest.</p>
+      <p>Fotografiile sunt alese de tine; drepturile rămân ale autorilor lor. Fontul e Archivo, de Omnibus-Type, sub licența SIL Open Font.</p>
       <p>Aplicația nu înlocuiește un medic sau un antrenor. Durerea care nu trece cere un specialist.</p>
-      <p class="hint">Versiunea ${esc(__BUILD__)}.</p></section>
+      <p class="hint">Versiunea ${esc(__BUILD__)}</p></section>
   </div>`;
 }
 
@@ -53,7 +51,7 @@ export function settingsAction(el: HTMLElement): boolean {
     return true;
   }
   if (d['forget'] != null) {
-    if (d['armed'] !== '1') { d['armed'] = '1'; el.textContent = 'Apasă încă o dată'; return true; }
+    if (d['armed'] !== '1') { d['armed'] = '1'; el.textContent = 'Apasă încă o dată ca să ștergi'; return true; }
     forgetBook();
     return true;
   }
@@ -79,7 +77,7 @@ function replaceState(next: State): void {
 export async function importBackup(file: File): Promise<void> {
   try {
     replaceState(parseState(JSON.parse(await file.text())));
-    commit(); toast('Backup încărcat.'); pilot(); go(state.profile ? 'home' : 'quiz');
+    commit(); toast('Copia de rezervă e încărcată.'); pilot(); go(state.profile ? 'home' : 'quiz');
   } catch (e) {
     toast(e instanceof Error ? e.message : 'Fișier invalid.');
   }

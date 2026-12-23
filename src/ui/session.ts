@@ -1,23 +1,25 @@
-/* The session: the general warm-up, then each exercise with its ramp sets, what was lifted last time, the target, the
-   sets to log, the weight corrected from the RPE of the set just done, and the rest timer that starts by itself.
-   Everything is saved as it is typed, and the session closes itself after its last set. */
+/* The session: one exercise open at a time, with what to lift now, what was lifted last time and the sets to log. A set
+   takes one tap; the rest starts by itself and asks how hard the set was, and the answer corrects the next one. When an
+   exercise is done it folds and the next opens. Everything is saved as it is typed, and after the last set the session
+   closes itself. */
 import { exerciseById, type Exercise } from '../data/exercises.ts';
 import { many } from '../logic/autopilot.ts';
 import { daysBetween } from '../logic/dates.ts';
-import { forWeek, ROLE_NAMES, sessionTime, TECHNIQUE_NAMES, warmupSets, type PlannedExercise, type WeekPlan } from '../logic/generator.ts';
+import { forWeek, sessionTime, TECHNIQUE_NAMES, warmupSets, type PlannedExercise, type WeekPlan } from '../logic/generator.ts';
 import type { Profile } from '../logic/profile.ts';
-import { correctSet, easeOff, lastDone, loadOf, suggestNext, type Done, type SetLog, type Suggestion } from '../logic/progress.ts';
+import { correctSet, easeOff, lastDone, loadOf, recordsIn, suggestNext, type Done, type SetLog, type Suggestion } from '../logic/progress.ts';
 import type { SessionLog } from '../logic/store.ts';
-import { commit, currentWeek, dateRo, esc, go, hero, n1, parseNum, program, range, state, toast, today } from './core.ts';
-import { logKey } from './home.ts';
-import { shiftText, supersetName } from './program.ts';
+import { CHEVRON, commit, count, currentWeek, dateRo, esc, go, hero, heroPhoto, n1, parseNum, program, range, state, SWAP, TICK, toast, today, weekPlan, words } from './core.ts';
+import { dayOf, doneIn, logKey } from './home.ts';
+import { fold, haptic, still, watch } from './motion.ts';
+import { shiftText } from './program.ts';
 import { SIGNS_AFTER, signChips } from './recovery.ts';
 
 /** "60 kg × 10, 9, 8", or each set with its own weight when it changed. */
 function setsText(sets: SetLog[], unit: string, kgName: string): string {
   const same = sets.every((s) => s.kg === sets[0]?.kg);
   const kg = (v: number) => (v > 0 ? `${n1(v)} ${kgName} × ` : '');
-  return same ? `${kg(sets[0]?.kg ?? 0)}${sets.map((s) => s.reps).join(', ')} ${unit}` : sets.map((s) => `${kg(s.kg)}${s.reps}`).join(' · ');
+  return same ? `${kg(sets[0]?.kg ?? 0)}${sets.map((s) => s.reps).join(', ')} ${unit}` : sets.map((s) => `${kg(s.kg)}${s.reps}`).join(', ');
 }
 
 function logFor(id: string, date: string, create: boolean): SessionLog | undefined {
@@ -42,14 +44,34 @@ function suggestion(e: Exercise, x: PlannedExercise, usual: PlannedExercise, bef
 }
 
 const RPE_OPTIONS = [5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+const unitOf = (e: Exercise) => (e.timed ? 's' : 'rep.');
+const kgOf = (e: Exercise) => (e.assisted ? 'kg ajutor' : 'kg');
 
-/** The prescription as chips: the book's own numbers, or the app's. */
-function chips(x: PlannedExercise, unit: string): string {
-  if (x.book) return `<span><b>${x.sets}</b> serii</span><span><b>${x.book.reps}</b>${/s$/.test(x.book.reps) ? '' : ' rep.'}</span><span>RPE <b>${x.book.early} → ${x.book.last}</b></span><span>pauză <b>${x.book.rest}</b></span>${x.book.time ? `<span><b>${x.book.time}</b> min în total</span>` : ''}`;
-  return `<span><b>${x.sets}</b> serii</span><span><b>${range(x.reps)}</b> ${unit}</span><span>RPE <b>${x.earlyRpe}${x.sets > 1 && x.lastRpe !== x.earlyRpe ? `→${x.lastRpe}` : ''}</b></span><span><b>${range(x.rest)}</b> min</span>`;
+/** The prescription in numbers, the effort of the last set on its own when it differs: the book's own, or the app's. */
+function spec(x: PlannedExercise, e: Exercise): string {
+  const fact = (value: string, label: string) => `<div><dt>${esc(label)}</dt><dd class="${value.length > 5 ? 'long' : ''}">${esc(value)}</dd></div>`;
+  const rpe = (early: string, last: string) => `${fact(early, 'RPE')}${x.sets > 1 && early !== last ? fact(last, 'la ultima') : ''}`;
+  const sets = fact(String(x.sets), x.sets === 1 ? 'serie' : 'serii');
+  if (!x.book) return `${sets}${fact(range(x.reps), e.timed ? 'secunde' : 'repetări')}${rpe(n1(x.earlyRpe), n1(x.lastRpe))}${fact(range(x.rest), 'min pauză')}`;
+  const { reps, early, last, rest } = x.book;
+  return `${sets}${fact(reps.replace(/ ?s$/, ''), /s$/.test(reps) ? 'secunde' : 'repetări')}${rpe(early, last)}${fact(rest.replace(/ ?min$/, ''), 'min pauză')}`;
 }
 
-function exerciseCard(x: PlannedExercise, usual: PlannedExercise, i: number, log: SessionLog | undefined, date: string, w: WeekPlan, partners: string[]): string {
+const inShort = (x: PlannedExercise, e: Exercise) => `${x.sets} × ${x.book ? x.book.reps : `${range(x.reps)}${e.timed ? ' s' : ''}`}`;
+
+/** The steps that keep the set honest, folded until they are needed. */
+function howTo(x: PlannedExercise, e: Exercise): string {
+  return `<details class="how"><summary><b>Cum se face</b>${CHEVRON}</summary><div class="how-in">
+    ${x.role === 'primary' ? '<a class="brace" href="#/technique">Înainte de fiecare serie: umeri, șolduri, inspiri, încordezi.</a>' : ''}
+    ${e.focus ? `<p class="focus">${esc(e.focus)}</p>` : ''}
+    <ul class="bpoints">${e.cues.map((c) => `<li>${esc(c)}</li>`).join('')}${e.timed ? '' : '<li>Coborâre controlată, 1–3 secunde.</li>'}</ul>
+    ${x.book ? `<p class="hint">În carte: ${x.book.warmups} serii de încălzire${x.book.time ? `, cam ${x.book.time} minute pentru tot exercițiul` : ''}.</p>` : ''}
+    <div class="btns"><a class="ghost small" href="#/ex/${e.id}">Fișa exercițiului</a>${x.subs.length ? `<button class="ghost small" data-swap="${x.slotKey}">${SWAP}Schimbă exercițiul</button>` : ''}</div></div></details>`;
+}
+
+interface Row { x: PlannedExercise; usual: PlannedExercise; i: number; open: boolean; partners: string[]; place: '' | 'first' | 'mid' | 'last' }
+
+function exerciseCard({ x, usual, i, open, partners, place }: Row, log: SessionLog | undefined, date: string, w: WeekPlan): string {
   const e = exerciseById(x.exerciseId);
   if (!e || !state.profile) return '';
   const before = lastDone(x, Object.values(state.logs), program()?.sessions ?? [], date);
@@ -57,63 +79,78 @@ function exerciseCard(x: PlannedExercise, usual: PlannedExercise, i: number, log
   const sug = suggestion(e, x, usual, before, date, w, state.profile);
   const logged = log?.entries.find((y) => y.exerciseId === e.id)?.sets ?? [];
   const work = sug.kg ?? prev?.[0]?.kg ?? 0;
-  const body = state.profile.weightKg, kgName = e.assisted ? 'kg ajutor' : 'kg';
+  const body = state.profile.weightKg, kgName = kgOf(e), unit = unitOf(e);
   const ramps = work <= 0 ? [] : e.assisted
     ? warmupSets(loadOf(e, work, body), x.warmups, 0).map((r) => ({ ...r, kg: Math.round((body - r.kg) / e.step) * e.step }))
     : warmupSets(work, x.warmups, e.step || 2.5);
+  const pause = Math.round((x.rest[0] + (x.rest[1] - x.rest[0]) * 0.25) * 60);
   const rows = Array.from({ length: x.sets }, (_, j) => {
-    const s = logged[j];
-    const last = j === x.sets - 1;
-    const rpeTarget = last ? x.lastRpe : x.earlyRpe;
-    return `<div class="set ${s && s.reps > 0 ? 'done' : ''}" data-ex="${e.id}" data-i="${j}" data-rpe="${rpeTarget}">
+    const s = logged[j], on = !!s && s.reps > 0;
+    const target = j === x.sets - 1 ? x.lastRpe : x.earlyRpe;
+    return `<div class="set ${on ? 'done' : ''}" data-ex="${e.id}" data-i="${j}" data-rpe="${target}">
       <span class="n">${j + 1}</span>
-      <input inputmode="decimal" name="kg" placeholder="${sug.kg != null ? n1(sug.kg) : 'kg'}" value="${s && s.kg ? n1(s.kg) : ''}" aria-label="${e.assisted ? 'Kilograme de ajutor' : 'Kilograme'}, seria ${j + 1}">
-      <input inputmode="numeric" name="reps" placeholder="${esc(sug.reps)}" value="${s && s.reps ? s.reps : ''}" aria-label="Repetări, seria ${j + 1}">
-      <select name="rpe" aria-label="RPE, seria ${j + 1}"><option value="">RPE ${n1(rpeTarget)}</option>${RPE_OPTIONS.map((r) => `<option value="${r}" ${s?.rpe === r ? 'selected' : ''}>${String(r).replace('.', ',')}</option>`).join('')}</select>
-      <button class="tick" data-tick="${Math.round(((x.rest[0] + (x.rest[1] - x.rest[0]) * 0.25) * 60))}" aria-label="Serie făcută">✓</button></div>`;
+      <input inputmode="decimal" name="kg" autocomplete="off" placeholder="${sug.kg != null ? n1(sug.kg) : 'kg'}" value="${s && s.kg ? n1(s.kg) : ''}" aria-label="${e.assisted ? 'Kilograme de ajutor' : 'Kilograme'}, seria ${j + 1}">
+      <input inputmode="numeric" name="reps" autocomplete="off" placeholder="${esc(sug.reps)}" value="${s && s.reps ? s.reps : ''}" aria-label="${e.timed ? 'Secunde' : 'Repetări'}, seria ${j + 1}">
+      <select name="rpe" aria-label="RPE, seria ${j + 1}"><option value="">${n1(target)}</option>${RPE_OPTIONS.map((r) => `<option value="${r}" ${s?.rpe === r ? 'selected' : ''}>${n1(r)}</option>`).join('')}</select>
+      <button class="tick" data-tick="${pause}" aria-pressed="${on}" aria-label="Seria ${j + 1} făcută">${TICK}</button></div>`;
   }).join('');
-  const unit = e.timed ? 's' : 'rep.';
-  const pairText = partners.length ? `<p class="pairs">Alternezi cu ${partners.map((n) => esc(n)).join(' și ')}: o serie aici, apoi una dincolo.</p>` : '';
-  return `<section class="card exc rise ${x.superset ? 'ss' : ''}" style="--i:${i}" id="ex-${e.id}" ${x.superset ? `data-ss="${esc(x.superset)}"` : ''}>
-    <div class="row"><div><span class="kicker">${i + 1} · ${ROLE_NAMES[x.role]}${x.superset ? ` · ${supersetName(x)}` : ''}</span><h2><a href="#/ex/${e.id}">${esc(e.name)}</a></h2>${x.book?.en ? `<small class="en">${esc(x.book.en)}</small>` : ''}</div>${x.subs.length ? `<button class="ghost small" data-swap="${x.slotKey}" aria-label="Schimbă exercițiul">⇄</button>` : ''}</div>
-    <div class="rx">${chips(x, unit)}${e.timed ? '' : '<span>coborâre <b>1–3 s</b></span>'}</div>
-    ${x.shift ? `<p class="mine">${shiftText(x)}</p>` : ''}
-    ${pairText}
-    ${before ? `<p class="last">Data trecută, ${esc(dateRo(before.date))}: <b>${setsText(before.sets, unit, kgName)}</b></p>` : ''}
-    <p class="sug">${esc(sug.note)}</p>
-    ${x.role === 'primary' ? '<a class="brace" href="#/technique">Înainte de fiecare serie: <b>umeri · șolduri · inspiri · încordezi</b></a>' : ''}
-    ${x.technique ? `<p class="tech"><b>${esc(TECHNIQUE_NAMES[x.technique].name)}:</b> ${esc(TECHNIQUE_NAMES[x.technique].how)}</p>` : ''}
-    ${e.focus ? `<p class="focus">${esc(e.focus)}</p>` : ''}
-    ${ramps.length ? `<div class="ramps"><span>Încălzire specifică</span>${ramps.map((r) => `<i>${n1(r.kg)} ${kgName} × ${r.reps}</i>`).join('')}</div>` : x.warmups > 0 ? `<div class="ramps"><span>Încălzire specifică</span><i>${x.warmups} ${x.warmups === 1 ? 'serie ușoară' : 'serii, la 45–85% din greutatea de lucru'}</i></div>` : ''}${x.book ? `<p class="hint">În carte: ${x.book.warmups} serii de încălzire.</p>` : ''}
-    <div class="sets"><div class="set head"><span></span><span>${kgName}</span><span>${unit}</span><span>RPE</span><span></span></div>${rows}</div>
-    <p class="coach" data-fix aria-live="polite" hidden></p>
-  </section>`;
+  const done = logged.filter((s) => s.reps > 0), full = done.length >= x.sets;
+  const easy = ramps.length ? ramps.map((r, j) => `<i>${n1(r.kg)}${j ? '' : ` ${kgName}`} × ${r.reps}</i>`).join('') : x.warmups > 0 ? `<i>${x.warmups} ${x.warmups === 1 ? 'serie ușoară' : 'serii, la 45–85% din greutatea de lucru'}</i>` : '';
+  return `<details class="exc ${full ? 'full' : ''} ${place}" id="ex-${e.id}" data-key="${x.slotKey}|${e.id}" data-in ${x.superset ? `data-ss="${esc(x.superset)}"` : ''} data-short="${esc(inShort(x, e))}" ${open ? 'open' : ''}>
+    <summary><span class="no"><b>${i + 1}</b>${TICK}</span><span class="txt"><b>${esc(e.name)}</b><small data-sum>${esc(done.length ? setsText(done, unit, kgName) : inShort(x, e))}</small></span>${CHEVRON}</summary>
+    <div class="exc-in">
+      <dl class="spec">${spec(x, e)}</dl>
+      ${partners.length ? `<p class="pairs">Superset: o serie aici, apoi una la ${partners.map(esc).join(' și la ')}.</p>` : ''}
+      ${before ? `<p class="last">Data trecută, ${esc(dateRo(before.date))}: <b>${setsText(before.sets, unit, kgName)}</b></p>` : ''}
+      <p class="sug">${esc(sug.note)}</p>
+      ${x.shift ? `<p class="hint">${shiftText(x)}.</p>` : ''}
+      ${easy ? `<div class="ramps"><span>Încălzire</span>${easy}</div>` : ''}
+      <div class="sets"><div class="set head"><span></span><span>${kgName}</span><span>${e.timed ? 'secunde' : 'repetări'}</span><span>RPE</span><span></span></div>${rows}</div>
+      <p class="fix" data-fix aria-live="polite" hidden></p>
+      ${x.technique ? `<p class="tech"><b>Pe ultima serie, ${esc(TECHNIQUE_NAMES[x.technique].name.toLowerCase())}.</b> ${esc(TECHNIQUE_NAMES[x.technique].how)}</p>` : ''}
+      ${howTo(x, e)}
+    </div></details>`;
 }
+
+const leftIn = (x: PlannedExercise, log: SessionLog | undefined) => Math.max(0, x.sets - (log?.entries.find((y) => y.exerciseId === x.exerciseId)?.sets.filter((s) => s.reps > 0).length ?? 0));
 
 export function sessionHtml(id: string, dateArg?: string): string {
   const prog = program();
   const s = prog?.sessions.find((x) => x.id === id);
-  if (!prog || !s) return '<div class="pad gone"><p>Antrenamentul acesta nu mai e în programul de acum.</p><a class="primary wide" href="#/home">Înapoi la Azi</a></div>';
+  if (!prog || !s) return '<div class="pad gone"><h1>Antrenamentul acesta nu mai e în programul de acum.</h1><a class="primary wide" href="#/home">Înapoi la Azi</a></div>';
   const date = dayFor(dateArg);
   const planned = dateArg && dateArg > date ? dateArg : date;
   const w = currentWeek();
   const log = logFor(s.id, date, false);
   const list = s.exercises.map((x) => forWeek(x, w, prog.blockWeeks));
-  return `${hero(s.photo, `${dateRo(planned, { weekday: 'long', day: 'numeric', month: 'long' })} · ${w.label}`, s.name, `${esc(s.focus)} · ${sessionTime(s)}`)}
+  const at = log?.done ? undefined : list.find((x) => leftIn(x, log) > 0);
+  const isOpen = (x: PlannedExercise) => !!at && (x === at || (!!at.superset && x.superset === at.superset));
+  const all = list.map((x, i) => {
+    const group = x.superset ? list.filter((y) => y.superset === x.superset) : [];
+    const place = group.length < 2 ? '' : group[0] === x ? 'first' : group.at(-1) === x ? 'last' : 'mid';
+    return exerciseCard({ x, usual: s.exercises[i] ?? x, i, open: isOpen(x), partners: group.filter((y) => y !== x).map((y) => exerciseById(y.exerciseId)?.name ?? ''), place }, log, date, w);
+  }).join('');
+  const track = list.map((x) => `<i data-of="${x.exerciseId}" style="--k:${(x.sets - leftIn(x, log)) / x.sets}"></i>`).join('');
+  return `${hero(s.photo, s.name, `${esc(s.focus)}, ${sessionTime(s)}`, `${dateRo(planned, { weekday: 'long', day: 'numeric', month: 'long' })}, ${w.label.toLowerCase()}`, 'mid')}
   <div class="pad session-view">
-    ${planned > date ? '<p class="coach rise">E planificat mai târziu, dar îl poți face și azi: restul săptămânii se așază singur după el.</p>' : ''}
-    <section class="card warm rise"><h3>Încălzire generală · 5–10 min</h3><p class="hint">Cardio ușor (bicicletă, eliptică, mers), apoi câte 10 pe parte: balansuri de brațe, cercuri de brațe, balansuri de picior înainte–înapoi și lateral. Opțional, 15 rotații externe la scripete pe fiecare braț.</p></section>
-    ${w.deload ? '<p class="coach rise">Descărcare: seriile, efortul și greutățile de mai jos sunt deja mai mici. Nicio serie până la eșec.</p>' : ''}
-    ${list.map((x, i) => exerciseCard(x, s.exercises[i] ?? x, i, log, date, w, x.superset ? list.filter((y) => y !== x && y.superset === x.superset).map((y) => exerciseById(y.exerciseId)?.name ?? '') : [])).join('')}
-    <label class="field rise">Notă<textarea name="note" rows="2" data-note placeholder="Cum a mers, ce a durut, ce schimbi">${esc(log?.note ?? '')}</textarea></label>
-    <section class="card rise"><h3>Simți ceva din astea?</h3><p class="hint">Bifezi doar dacă e cazul. La două semne deodată, descărcarea pornește singură.</p><div class="chips">${signChips(SIGNS_AFTER)}</div></section>
-    <button class="primary wide rise" data-finish>${finishText(!!log?.done)}</button>
+    <div class="track"><div class="track-in" role="img" aria-label="Cât ai făcut din fiecare exercițiu">${track}</div><p data-left>${leftText(list, log)}</p></div>
+    ${planned > date ? '<p class="aside" data-in>E planificat mai târziu, dar îl poți face și azi. Restul săptămânii se așază singur după el.</p>' : ''}
+    ${w.deload ? '<p class="aside" data-in>Descărcare: seriile, efortul și greutățile de mai jos sunt deja mai mici. Nicio serie până la eșec.</p>' : ''}
+    <details class="exc warm" data-in data-key="warm"><summary><span class="no"><b>5′</b></span><span class="txt"><b>Încălzire generală</b><small>5–10 minute, cardio ușor și balansuri</small></span>${CHEVRON}</summary>
+      <div class="exc-in"><p>Bicicletă, eliptică sau mers. Apoi câte 10 pe fiecare parte: balansuri de brațe, cercuri de brațe, balansuri de picior înainte și înapoi, apoi lateral. Dacă vrei, 15 rotații externe la scripete pe fiecare braț.</p></div></details>
+    ${all}
+    <section class="sect" data-in><h2>Cum a mers?</h2><label class="field"><span class="sr">Notă</span><textarea name="note" rows="3" data-note placeholder="Ce a mers bine, ce a durut, ce schimbi">${esc(log?.note ?? '')}</textarea></label>
+      <p class="hint">Bifează doar ce simți. La două semne deodată, descărcarea pornește singură.</p><div class="chips">${signChips(SIGNS_AFTER)}</div></section>
+    <button class="primary wide" data-finish data-in>${finishText(!!log?.done)}</button>
   </div>`;
 }
 
-const finishText = (done: boolean) => (done ? 'Salvat · înapoi la Azi' : 'Termină antrenamentul');
+const finishText = (done: boolean) => (done ? 'Înapoi la Azi' : 'Termină antrenamentul');
 
-const setsIn = (log: SessionLog) => log.entries.reduce((n, e) => n + e.sets.filter((x) => x.reps > 0).length, 0);
+function leftText(list: PlannedExercise[], log: SessionLog | undefined): string {
+  const sets = list.reduce((n, x) => n + leftIn(x, log), 0);
+  return log?.done ? 'Antrenament făcut' : sets ? many(sets, 'serie rămasă', 'serii rămase') : 'Toate seriile sunt făcute';
+}
 
 /** The screen stays on while a session is open: between sets nobody wants to unlock the phone. */
 let awake: WakeLockSentinel | null = null;
@@ -124,9 +161,12 @@ export async function keepAwake(on: boolean): Promise<void> {
   } catch { awake = null; /* low battery or not allowed: the screen dims as usual */ }
 }
 
+// ---- the rest between sets
 let timer = 0;
 let ends = 0;
 let total = 0;
+/** Takes the answer about the set just done; null while there is nothing to answer. */
+let rateSet: ((rpe: number) => string) | null = null;
 
 function beep(): void {
   try {
@@ -142,37 +182,63 @@ function beep(): void {
 function paintTimer(): void {
   const el = document.getElementById('rest');
   if (!el) return;
+  if (!ends) { el.classList.remove('on', 'last'); return; }
   const left = Math.max(0, Math.round((ends - Date.now()) / 1000));
-  if (!ends) { el.classList.remove('on'); return; }
   el.classList.add('on');
-  const t = el.querySelector<HTMLElement>('b');
-  if (t) t.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-  el.style.setProperty('--p', String(total ? 1 - left / total : 1));
-  if (left === 0) { ends = 0; window.clearInterval(timer); beep(); el.classList.add('end'); window.setTimeout(() => el.classList.remove('on', 'end'), 2500); }
+  const t = el.querySelector<HTMLElement>('[data-time]'), text = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  if (t && t.textContent !== text) {
+    t.textContent = text;
+    if (left <= 5 && !still()) t.animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+  }
+  el.classList.toggle('last', left <= 5);
+  el.style.setProperty('--p', String(total ? left / total : 0));
+  if (left === 0) {
+    ends = 0;
+    window.clearInterval(timer);
+    beep();
+    el.classList.add('end');
+    if (t) t.textContent = 'Începe';
+    window.setTimeout(() => el.classList.remove('on', 'end', 'last'), 2600);
+  }
 }
 
-export function startRest(sec: number): void {
+function startRest(sec: number, next: string, ask: boolean): void {
   total = sec; ends = Date.now() + sec * 1000;
+  const el = document.getElementById('rest'), line = el?.querySelector('[data-next]');
+  el?.classList.remove('end', 'said');
+  el?.classList.toggle('quiet', !ask);
+  if (line) line.textContent = next;
   window.clearInterval(timer);
   timer = window.setInterval(paintTimer, 250);
   paintTimer();
 }
 
-export function stopRest(): void { ends = 0; window.clearInterval(timer); paintTimer(); }
-export const addRest = (sec: number) => { if (ends) { ends += sec * 1000; total += sec; paintTimer(); } };
+export function stopRest(): void { ends = 0; rateSet = null; window.clearInterval(timer); paintTimer(); }
+export const addRest = (sec: number) => { if (ends) { ends += sec * 1000; total += sec; haptic(); paintTimer(); } };
 
+/** How many reps were left in the tank, tapped during the rest: it becomes the set's RPE and corrects the next set. */
+export function rate(rpe: number): void {
+  const el = document.getElementById('rest'), out = el?.querySelector('[data-said]');
+  if (!rateSet || !el || !out) return;
+  out.textContent = rateSet(rpe);
+  haptic();
+  el.classList.add('said');
+}
+
+// ---- logging
 function readRow(row: HTMLElement): SetLog {
   const val = (n: string) => row.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${n}"]`)?.value ?? '';
   const rpe = parseNum(val('rpe'));
   return { kg: parseNum(val('kg')), reps: Math.round(parseNum(val('reps'))), rpe: rpe > 0 ? rpe : null };
 }
 
-/** The set just done sets the weight of the next ones: kept, or moved by 5–10% when its RPE missed the target. */
-function correctNext(row: HTMLElement): void {
+/** The set just done sets the weight of the next ones: kept, or moved by 5–10% when its RPE missed the target. Says what
+ *  that means for the next set. */
+function correctNext(row: HTMLElement): string {
   const e = exerciseById(row.dataset['ex'] ?? '');
   const card = row.closest<HTMLElement>('.exc');
   const out = card?.querySelector<HTMLElement>('[data-fix]');
-  if (!e || !card || !out || !state.profile) return;
+  if (!e || !card || !out || !state.profile) return '';
   const set = readRow(row);
   const left = [...card.querySelectorAll<HTMLElement>('.set[data-ex]')].slice(Number(row.dataset['i'] ?? 0) + 1).filter((r) => !r.classList.contains('done'));
   const fix = set.reps > 0 && left.length ? correctSet(e, set.kg, set.rpe, Number(row.dataset['rpe']), state.profile.dbMax) : null;
@@ -180,48 +246,124 @@ function correctNext(row: HTMLElement): void {
   out.hidden = !fix;
   const kg = fix?.kg ?? set.kg;
   if (kg > 0) for (const r of left) { const input = r.querySelector<HTMLInputElement>('[name="kg"]'); if (input) input.placeholder = n1(kg); }
+  return fix?.note ?? (left.length ? (kg > 0 ? `Notat. Rămâi la ${n1(kg)} ${kgOf(e)}.` : 'Notat. La fel și seria următoare.') : 'Notat. Data viitoare pornesc de aici.');
 }
 
-/** After a set in a superset, the partner with the fewest sets done comes into view. */
-function nextInSuperset(row: HTMLElement, root: HTMLElement): void {
-  const card = row.closest<HTMLElement>('[data-ss]');
-  if (!card) return;
-  const all = [...root.querySelectorAll<HTMLElement>('[data-ss]')].filter((c) => c.dataset['ss'] === card.dataset['ss']);
-  const left = (c: HTMLElement) => c.querySelectorAll('.set[data-ex]:not(.done)').length;
-  const at = all.indexOf(card);
-  const order = [...all.slice(at + 1), ...all.slice(0, at)].filter((c) => left(c) > 0);
-  const next = order.sort((a, b) => left(b) - left(a))[0];
-  if (next && left(next) >= left(card)) next.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+const cardsIn = (root: HTMLElement) => [...root.querySelectorAll<HTMLDetailsElement>('.exc[id]')];
+const undone = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('.set[data-ex]:not(.done)')];
+const groupOf = (c: HTMLElement, root: HTMLElement) => cardsIn(root).filter((x) => x === c || (!!c.dataset['ss'] && x.dataset['ss'] === c.dataset['ss']));
+const reach = (el: HTMLElement, block: ScrollLogicalPosition) => el.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block });
+
+/** The set that follows: the superset partner's when it has as many left, then this exercise's, then the first one left. */
+function setAfter(card: HTMLElement, root: HTMLElement): HTMLElement | undefined {
+  const group = groupOf(card, root), at = group.findIndex((c) => c === card);
+  const partner = [...group.slice(at + 1), ...group.slice(0, Math.max(0, at))].filter((c) => undone(c).length > 0).sort((a, b) => undone(b).length - undone(a).length)[0];
+  if (partner && undone(partner).length >= undone(card).length) return undone(partner)[0];
+  return undone(card)[0] ?? cardsIn(root).flatMap(undone)[0];
+}
+
+function sayNext(from: HTMLElement, row: HTMLElement | undefined): string {
+  if (!row) return 'Asta a fost ultima serie';
+  const val = (n: string) => { const i = row.querySelector<HTMLInputElement>(`[name="${n}"]`); return i?.value || i?.placeholder || ''; };
+  const kg = val('kg'), what = `${/\d/.test(kg) ? `${kg} kg × ` : ''}${val('reps')}`;
+  return row.closest('.exc') === from ? `Urmează seria ${Number(row.dataset['i'] ?? 0) + 1}: ${what}` : `Urmează ${exerciseById(row.dataset['ex'] ?? '')?.name ?? ''}`;
+}
+
+/** The end of a session: what was done, what was beaten, and what comes next. */
+function finale(id: string, date: string): void {
+  const s = program()?.sessions.find((x) => x.id === id), log = logFor(id, date, false);
+  if (!s || !log || !state.profile || document.querySelector('.finale')) return;
+  const { sets, reps } = doneIn(log), moves = log.entries.filter((x) => x.sets.some((y) => y.reps > 0)).length;
+  const best = recordsIn(log, Object.values(state.logs), state.profile.weightKg).slice(0, 3);
+  const next = weekPlan().filter((d) => !d.done && d.date >= date).sort((a, b) => a.date.localeCompare(b.date))[0], after = program()?.sessions.find((x) => x.id === next?.id);
+  const tally = (v: number, one: string, more: string) => `<div><dt>${v === 1 ? one : more}</dt><dd>${count(v)}</dd></div>`;
+  const el = document.createElement('div');
+  el.className = 'finale';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Antrenament terminat');
+  el.innerHTML = `${heroPhoto(s.photo)}<div class="finale-in"><div class="steps" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<b style="--i:${i}"></b>`).join('')}</div>
+    <h2 aria-label="${esc(s.name)}, făcut">${words(`${s.name}, făcut`)}</h2>
+    <dl class="tally" data-in>${tally(moves, 'exercițiu', 'exerciții')}${tally(sets, 'serie', 'serii')}${tally(reps, 'repetare', 'repetări')}</dl>
+    ${best.map((r, i) => `<p class="record" style="--i:${i}"><span>Record la ${esc(r.e.name)}</span><b>${n1(r.max)} kg</b></p>`).join('')}
+    <p class="hint">${best.length ? 'Kilogramele sunt maximul estimat din serii. ' : 'Data viitoare îți propun greutățile din ce ai notat azi. '}${after && next ? `Urmează ${esc(after.name)}, ${dayOf(next.date)}.` : 'Săptămâna asta ai terminat sala.'}</p>
+    <button class="primary wide" data-leave>Înapoi la Azi</button><button class="ghost wide" data-stay>Mai notez ceva</button></div>`;
+  document.body.append(el);
+  haptic('success');
+  requestAnimationFrame(() => { el.classList.add('on'); watch(el); el.querySelector<HTMLElement>('[data-leave]')?.focus({ preventScroll: true }); });
+  el.addEventListener('click', (ev) => {
+    const t = ev.target;
+    if (!(t instanceof Element)) return;
+    if (t.closest('[data-leave]')) go('home');
+    else if (t.closest('[data-stay]')) {
+      el.classList.remove('on');
+      window.setTimeout(() => el.remove(), 420);
+      document.querySelector<HTMLElement>('.session-view .sect')?.scrollIntoView({ block: 'start' });
+    }
+  });
 }
 
 export function sessionBind(id: string, dateArg?: string): void {
   const date = dayFor(dateArg);
   const root = document.querySelector<HTMLElement>('.session-view');
   if (!root) return;
+  const planned = () => { const w = currentWeek(), prog = program(); return prog?.sessions.find((x) => x.id === id)?.exercises.map((x) => forWeek(x, w, prog.blockWeeks)) ?? []; };
+
+  /** The exercise's line, its mark and its rung follow the sets. */
+  const paint = (card: HTMLElement) => {
+    const log = logFor(id, date, false), e = exerciseById(card.querySelector<HTMLElement>('.set[data-ex]')?.dataset['ex'] ?? '');
+    if (!e) return;
+    const all = card.querySelectorAll('.set[data-ex]').length, done = log?.entries.find((x) => x.exerciseId === e.id)?.sets.filter((s) => s.reps > 0) ?? [];
+    card.classList.toggle('full', undone(card).length === 0);
+    const sum = card.querySelector('[data-sum]'), left = root.querySelector('[data-left]');
+    if (sum) sum.textContent = done.length ? setsText(done, unitOf(e), kgOf(e)) : card.dataset['short'] ?? '';
+    root.querySelector<HTMLElement>(`[data-of="${e.id}"]`)?.style.setProperty('--k', String(Math.min(1, done.length / all)));
+    if (left) left.textContent = leftText(planned(), log);
+  };
+
   /** After the last set there is nothing left to ask: the session is saved as done. */
-  const closeIfFull = () => {
+  const closeIfFull = (): boolean => {
     const log = logFor(id, date, false);
-    if (!log || log.done || root.querySelector('.set[data-ex]:not(.done)')) return;
+    if (!log || log.done || root.querySelector('.set[data-ex]:not(.done)')) return false;
     log.done = true;
     commit();
     stopRest();
-    const button = root.querySelector('[data-finish]');
+    const button = root.querySelector('[data-finish]'), left = root.querySelector('[data-left]');
     if (button) button.textContent = finishText(true);
-    toast('Toate seriile sunt notate: antrenamentul s-a salvat singur.');
+    if (left) left.textContent = leftText(planned(), log);
+    window.setTimeout(() => finale(id, date), still() ? 0 : 900);
+    return true;
   };
-  const store = (row: HTMLElement) => {
-    const exId = row.dataset['ex'] ?? '';
-    const i = Number(row.dataset['i'] ?? 0);
+
+  const store = (row: HTMLElement): string => {
+    const exId = row.dataset['ex'] ?? '', i = Number(row.dataset['i'] ?? 0);
     const log = logFor(id, date, true);
-    if (!log) return;
+    if (!log) return '';
     let entry = log.entries.find((x) => x.exerciseId === exId);
     if (!entry) { entry = { exerciseId: exId, sets: [] }; log.entries.push(entry); }
     while (entry.sets.length <= i) entry.sets.push({ kg: 0, reps: 0, rpe: null });
-    entry.sets[i] = readRow(row);
-    row.classList.toggle('done', entry.sets[i].reps > 0);
-    correctNext(row);
+    const set = readRow(row);
+    entry.sets[i] = set;
+    row.classList.toggle('done', set.reps > 0);
+    row.querySelector('[data-tick]')?.setAttribute('aria-pressed', String(set.reps > 0));
+    const said = correctNext(row);
     commit();
+    const card = row.closest<HTMLElement>('.exc');
+    if (card) paint(card);
+    return said;
   };
+
+  /** A finished exercise folds and the next one opens; in a superset, once both halves are done. */
+  const moveOn = (card: HTMLElement, next: HTMLElement | undefined) => {
+    const to = next?.closest<HTMLElement>('.exc');
+    if (!to || to === card) return;
+    const group = groupOf(card, root);
+    if (group.some((c) => c === to)) { reach(to, 'center'); return; }
+    window.setTimeout(() => {
+      for (const c of group) if (c.open) fold(c);
+      for (const c of groupOf(to, root)) if (!c.open) fold(c);
+      window.setTimeout(() => reach(to, 'start'), still() ? 0 : 320);
+    }, still() ? 0 : 480);
+  };
+
   root.addEventListener('change', (ev) => {
     const t = ev.target;
     if (!(t instanceof HTMLElement)) return;
@@ -233,33 +375,48 @@ export function sessionBind(id: string, dateArg?: string): void {
     const row = t.closest<HTMLElement>('.set[data-ex]');
     if (row) { store(row); closeIfFull(); }
   });
+  root.addEventListener('focusin', (ev) => { if (ev.target instanceof HTMLInputElement) ev.target.select(); });
   root.addEventListener('click', (ev) => {
     const t = ev.target;
-    if (!(t instanceof HTMLElement)) return;
+    // a tap lands on the icon itself, an SVGElement
+    if (!(t instanceof Element)) return;
     const tick = t.closest<HTMLElement>('[data-tick]');
     if (tick) {
-      const row = tick.closest<HTMLElement>('.set[data-ex]');
-      if (!row) return;
+      const row = tick.closest<HTMLElement>('.set[data-ex]'), card = tick.closest<HTMLElement>('.exc');
+      if (!row || !card) return;
+      // a tap by mistake is taken back with another one
+      if (row.classList.contains('done')) {
+        row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name="reps"], [name="rpe"]').forEach((x) => { x.value = ''; });
+        store(row); stopRest(); haptic();
+        return;
+      }
       // an empty row takes the suggested numbers: one tap for a set done as planned
       row.querySelectorAll<HTMLInputElement>('input').forEach((inp) => {
         if (!inp.value && /^\d+([.,]\d+)?$/.test(inp.placeholder)) inp.value = inp.placeholder;
         if (!inp.value && inp.name === 'reps') inp.value = inp.placeholder.replace(/[^\d].*$/, '');
       });
       store(row);
-      startRest(Number(tick.dataset['tick'] ?? 90));
-      nextInSuperset(row, root);
-      closeIfFull();
+      haptic(undone(card).length ? 'light' : 'success');
+      if (closeIfFull()) return;
+      const next = setAfter(card, root), select = row.querySelector<HTMLSelectElement>('[name="rpe"]');
+      rateSet = (rpe) => {
+        if (select) select.value = String(rpe);
+        const said = store(row), line = document.querySelector('#rest [data-next]');
+        if (line) line.textContent = sayNext(card, setAfter(card, root));
+        return said;
+      };
+      startRest(Number(tick.dataset['tick'] ?? 90), sayNext(card, next), !select?.value && !exerciseById(row.dataset['ex'] ?? '')?.timed);
+      moveOn(card, next);
       return;
     }
     if (t.closest('[data-finish]')) {
-      const log = logFor(id, date, false), sets = log ? setsIn(log) : 0;
+      const log = logFor(id, date, false), sets = log ? doneIn(log).sets : 0;
       if (!log || !sets) { toast('Notează cel puțin o serie.'); return; }
       const first = !log.done;
       log.done = true;
       commit();
       stopRest();
-      if (first) toast(`Gata: ${many(sets, 'serie notată', 'serii notate')}. Data viitoare îți propun greutățile.`);
-      go('home');
+      if (first) finale(id, date); else go('home');
     }
   });
 }

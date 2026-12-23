@@ -58,7 +58,8 @@ test('search ignores diacritics and needs every word; checklists are found by li
   assert.equal(searchBook(pack, 'cat stai')[0]?.section, 3, 'the place in the chapter, not in the pack');
   assert.equal(searchBook(pack, 'seriile minute')[0]?.text, 'Între seriile grele, câteva minute.');
   assert.equal(searchBook(pack, 'seriile zebra').length, 0);
-  assert.equal(checklistFor(pack, 'leg_press')?.t, 'Presă');
+  assert.equal(searchBook(pack, 'presa')[0]?.title, 'Leg Press', 'found by its Romanian name, shown by its English one');
+  assert.equal(checklistFor(pack, 'leg_press')?.en, 'Leg Press');
   assert.equal(checklistFor(pack, 'dip'), null);
 });
 
@@ -67,7 +68,7 @@ test('printed ranges become numbers, and are shown as printed', () => {
   assert.deepEqual(pair('10'), [10, 10]);
   assert.equal(show('30-60 sec'), '30–60 s');
   assert.equal(show('30-60s'), '30–60 s');
-  assert.deepEqual(dayName({ name: 'Lower #1 (Strength Focus)', time: '', rest: '', rows: [] }), { name: 'Jos 1', focus: 'accent pe forță', kind: 'Lower' });
+  assert.deepEqual(dayName({ name: 'Lower #1 (Strength Focus)', time: '', rest: '', rows: [] }), { name: 'Lower 1', focus: 'accent pe forță', kind: 'Lower' });
   assert.deepEqual(bookWeekdays(pack.programs[0]!.days), [0, 2]);
 });
 
@@ -140,7 +141,7 @@ test('the followed program survives a backup; the book content is not part of it
 });
 
 test('ranges and sets × reps stay on one line in a cell; thousands may break', () => {
-  assert.equal(keepWhole('Helcometru 4 × 10–12, 3 × 8'), 'Helcometru <span class="nb">4 × 10–12</span>, <span class="nb">3 × 8</span>');
+  assert.equal(keepWhole('Lat Pulldown 4 × 10–12, 3 × 8'), 'Lat Pulldown <span class="nb">4 × 10–12</span>, <span class="nb">3 × 8</span>');
   assert.equal(keepWhole('0,5–1%'), '<span class="nb">0,5–1%</span>');
   assert.equal(keepWhole('+5–10% pe lună'), '+<span class="nb">5–10%</span> pe lună');
   assert.equal(keepWhole('3.150–3.300'), '3.150–3.300');

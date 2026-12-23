@@ -239,8 +239,8 @@ function pullUp(s: Situation): Move | null {
     const to = exerciseById(e.assisted ? 'pull_up' : 'assisted_pull'), low = x.reps[0];
     if (!sets || !to || ruledOut(to, s.profile) || ss.exercises.some((y) => y.exerciseId === to.id)) continue;
     const best = Math.max(...sets.map((z) => z.reps));
-    if (e.assisted && sets.every((z) => z.kg <= e.step && z.reps >= low)) return { kind: 'swap', slot: x.slotKey, to: to.id, text: `${e.name} devin ${to.name.toLowerCase()} libere`, why: `Ultima dată ți-au ajuns cel mult ${ro(e.step)} kg de ajutor pentru ${low} repetări.` };
-    if (!e.assisted && sets.every((z) => z.kg <= 0) && best < low - 2) return { kind: 'swap', slot: x.slotKey, to: to.id, text: `${e.name} devin ${to.name.toLowerCase()}`, why: `Au ieșit cel mult ${many(best, 'repetare', 'repetări')}, iar programul cere cel puțin ${low}. Cartea te trimite întâi la aparatul cu ajutor.` };
+    if (e.assisted && sets.every((z) => z.kg <= e.step && z.reps >= low)) return { kind: 'swap', slot: x.slotKey, to: to.id, text: `${e.name} devine ${to.name}`, why: `Ultima dată ți-au ajuns cel mult ${ro(e.step)} kg de ajutor pentru ${low} repetări.` };
+    if (!e.assisted && sets.every((z) => z.kg <= 0) && best < low - 2) return { kind: 'swap', slot: x.slotKey, to: to.id, text: `${e.name} devine ${to.name}`, why: `Au ieșit cel mult ${many(best, 'repetare', 'repetări')}, iar programul cere cel puțin ${low}. Cartea te trimite întâi la aparatul cu ajutor.` };
   }
   return null;
 }
@@ -294,7 +294,7 @@ export function pickProgram(st: State, pack: BookPack | null): Move | null {
   const p = st.profile, b = programByNumber(pack, recommend(p)[0] ?? 0);
   if (!b || st.book?.n === b.n) return null;
   return {
-    kind: 'program', n: b.n, weekdays: p.weekdays.length === b.days.length ? p.weekdays : bookWeekdays(b.days), text: `Programul ${b.n} din carte: ${splitName(b).toLowerCase()}`,
+    kind: 'program', n: b.n, weekdays: p.weekdays.length === b.days.length ? p.weekdays : bookWeekdays(b.days), text: `Programul ${b.n} din carte: ${splitName(b)}`,
     why: `Potrivit cu răspunsurile tale: ${p.days} zile pe săptămână, nivel ${LEVEL_NAMES[p.level].toLowerCase()}, până la ${p.minutes} de minute. Durata din carte: ${show(b.time)} de minute.`,
   };
 }

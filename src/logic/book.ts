@@ -8,7 +8,8 @@ export type BookItem =
   | { k: 'r'; t: string; to: string }
   | BookChecklist;
 
-/** An exercise of chapter 4: the muscles, the steps, the notes, and the library exercises it serves. */
+/** An exercise of chapter 4: the muscles, the steps, the notes, and the library exercises it serves. Screens show the
+ *  English name; `t`, the Romanian one, is there for the search. */
 export interface BookChecklist { k: 'x'; t: string; en: string; page: string; m: string; steps: string[]; notes: string[]; ids: string[] }
 
 /** `i` is the section's place in its chapter: a pack may leave some out, and links and read marks still hold. */
@@ -114,7 +115,7 @@ export function searchBook(pack: BookPack, query: string, max = 40): Hit[] {
     if (words.every((w) => title.includes(w))) inTitle.push({ chapter: c.n, section, title: s.t, text: s.items[0] ? itemText(s.items[0]) : '' });
     for (const i of s.items) {
       const text = itemText(i), hay = plain(text);
-      if (words.every((w) => hay.includes(w))) inText.push({ chapter: c.n, section, title: i.k === 'x' ? i.t : s.t, text: i.k === 'x' ? i.steps[0] ?? '' : text });
+      if (words.every((w) => hay.includes(w))) inText.push({ chapter: c.n, section, title: i.k === 'x' ? i.en : s.t, text: i.k === 'x' ? i.steps[0] ?? '' : text });
     }
   }
   return [...inTitle, ...inText].slice(0, max);

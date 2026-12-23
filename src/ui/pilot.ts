@@ -3,7 +3,7 @@ import { applyMove, canUndo, decide, many, pickProgram, undoChange, type Change 
 import { daysBetween } from '../logic/dates.ts';
 import { LEVEL_NAMES } from '../logic/profile.ts';
 import { STALL_WEEKS } from '../logic/progress.ts';
-import { commit, currentWeek, dateRo, esc, hero, library, program, render, situation, state, toast, today } from './core.ts';
+import { CHEVRON, commit, currentWeek, dateRo, esc, hero, library, program, render, situation, state, toast, today } from './core.ts';
 
 /** A session left open on an earlier day counts as done once half of its sets are in. */
 function closeOpen(): void {
@@ -39,13 +39,13 @@ export function pilot(): void {
 }
 
 export function changeHtml(c: Change): string {
-  return `<div class="change ${c.undone ? 'off' : ''}"><b>${esc(c.text)}</b><p>${esc(c.why)}</p><div class="row"><small>${esc(dateRo(c.date))}${c.undone ? ' · anulat de tine' : ''}</small>${canUndo(state, c, today()) ? `<button class="ghost small" data-undo="${c.id}">Anulează</button>` : ''}</div></div>`;
+  return `<div class="change ${c.undone ? 'off' : ''}" data-key="${esc(c.id)}"><b>${esc(c.text)}</b><p>${esc(c.why)}</p><div class="row"><small>${esc(dateRo(c.date))}${c.undone ? ', anulat de tine' : ''}</small>${canUndo(state, c, today()) ? `<button class="ghost small" data-undo="${c.id}">Anulează</button>` : ''}</div></div>`;
 }
 
 /** The last changes, for Azi; nothing when the autopilot had nothing to do. */
 export function pilotCard(): string {
   const list = state.auto.changes.filter((c) => !c.undone && daysBetween(c.date, today()) < 14).slice(-2).reverse();
-  return list.length ? `<section class="card pilot rise"><div class="row"><h3>Pilot automat</h3><a class="ghost small" href="#/auto">Toate</a></div>${list.map(changeHtml).join('')}</section>` : '';
+  return list.length ? `<section class="sect" data-in data-key="pilot"><div class="row"><h2>Schimbat singur</h2><a class="link" href="#/auto">Toate</a></div>${list.map(changeHtml).join('')}</section>` : '';
 }
 
 /** What the app does without being asked, with where things stand now. */
@@ -62,7 +62,7 @@ function duties(): [string, string][] {
     ['Volumul', `Când un exercițiu mare stă pe loc ${many(STALL_WEEKS[p.level], 'săptămână', 'săptămâni')}, verific întâi prezența, recuperarea și efortul. Abia apoi pun o serie în plus sau scot una.`],
     ['Descărcarea', `La finalul blocului de ${prog.blockWeeks} săptămâni, sau pe loc la două semne de oboseală. Acum: săptămâna ${w.week}${w.deload ? ', descărcare' : ''}.`],
     ['Rotirea', 'La un bloc nou, cel mult două exerciții ajutătoare: cele care nu mai cresc sau au peste șase luni. Mișcările de bază rămân.'],
-    ['Tracțiunile', 'Pe aparatul cu ajutor cât timp cele libere nu ies, apoi înapoi la cele libere.'],
+    ['Pull-Up', 'La aparatul cu ajutor cât timp cele libere nu ies, apoi înapoi la cele libere.'],
     ['Nivelul și numărul de zile', `La finalul blocului, din jurnal. Acum: ${LEVEL_NAMES[p.level].toLowerCase()}, ${p.days} zile pe săptămână.`],
     ['După o pauză', 'De la două săptămâni în sus, blocul reîncepe. După trei, pornești cu 10% mai puțin.'],
   ];
@@ -70,10 +70,10 @@ function duties(): [string, string][] {
 
 export function pilotHtml(): string {
   const list = [...state.auto.changes].reverse();
-  return `${hero('stairs', 'Deciziile din carte, luate de aplicație', 'Pilot automat', 'Tu notezi seriile și, dacă e cazul, ce te doare. Restul se face singur.')}
+  return `${hero('night', 'Pilot automat', 'Tu notezi seriile și, dacă e cazul, ce te doare. Restul se face singur, după regulile din carte.')}
   <div class="pad">
-    <section class="card rise"><h2>Ce am schimbat</h2>${list.length ? list.map(changeHtml).join('') : '<p class="hint">Încă nimic. Aici apare fiecare schimbare, cu motivul ei și cu drumul înapoi.</p>'}</section>
-    <section class="card rise"><h2>Ce fac singur</h2>${duties().map(([t, d]) => `<div class="duty"><b>${t}</b><p>${esc(d)}</p></div>`).join('')}</section>
+    <section class="sect" data-in><h2>Ce am schimbat</h2>${list.length ? list.map(changeHtml).join('') : '<p class="hint">Încă nimic. Aici apare fiecare schimbare, cu motivul ei și cu drumul înapoi.</p>'}</section>
+    <section class="sect" data-in><h2>Ce fac singur</h2>${duties().map(([t, d]) => `<details class="fold"><summary><b>${t}</b>${CHEVRON}</summary><p>${esc(d)}</p></details>`).join('')}</section>
   </div>`;
 }
 

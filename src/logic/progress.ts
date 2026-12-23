@@ -1,7 +1,7 @@
 /* Progression from the log (rungs 4 and 7): double progression, RPE corrections of 5–10% from one session to the next
    and from one set to the next, the dumbbell ceiling, the estimated 1RM and its two tests, the plateau check (rung 5:
    +20% volume) and how long an exercise has been in the program. Pure. */
-import type { Exercise } from '../data/exercises.ts';
+import { exerciseById, type Exercise } from '../data/exercises.ts';
 import { addDays, daysBetween } from './dates.ts';
 import type { PlannedExercise, Prescription, SessionPlan } from './generator.ts';
 import type { Level, Profile } from './profile.ts';
@@ -98,7 +98,7 @@ export function suggestNext(e: Exercise, rx: Prescription, last: SetLog[] | unde
   const easy = lastSet.rpe != null && lastSet.rpe < rx.lastRpe - 1 && lastSet.reps >= lo;
   if ((allTop || easy) && step > 0) {
     if (e.assisted) {
-      if (kg <= step) return { kg: 0, reps: range, note: 'Aproape fără ajutor: încearcă tracțiunile libere.' };
+      if (kg <= step) return { kg: 0, reps: range, note: 'Aproape fără ajutor: încearcă Pull-Up liber.' };
       return { kg: kg - step, reps: range, note: `${allTop ? `Toate seriile au atins ${hi} repetări` : `RPE ${ro(lastSet.rpe ?? 0)}, sub țintă`}: cu ${ro(step)} kg mai puțin ajutor.` };
     }
     if (atCeiling) {
@@ -174,6 +174,17 @@ export function weeksInUse(dates: string[], today: string): number {
 
 export function bestE1rm(sets: SetLog[]): number {
   return sets.reduce((m, x) => Math.max(m, e1rm(x.kg, x.reps, x.rpe)), 0);
+}
+
+/** The exercises whose estimated maximum went up in this session, against everything logged before it. */
+export function recordsIn(log: SessionLog, logs: SessionLog[], bodyKg: number): { e: Exercise; max: number }[] {
+  return log.entries.flatMap((x) => {
+    const e = exerciseById(x.exerciseId);
+    if (!e || e.timed) return [];
+    const all = historyOf(e, logs, bodyKg), before = all.filter((d) => d.date < log.date), now = all.find((d) => d.date === log.date);
+    const max = now ? bestE1rm(now.sets) : 0;
+    return before.length && max > Math.max(...before.map((d) => bestE1rm(d.sets))) ? [{ e, max }] : [];
+  });
 }
 
 /** Weeks without progress that make a plateau. Chapter 1 tells the levels apart by how often progress comes: from one

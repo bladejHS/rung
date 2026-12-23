@@ -4,7 +4,7 @@ import { EXERCISES, exerciseById, MUSCLES, type Muscle } from '../data/exercises
 import { forWeek, generate, pickSplit, prescribe, sessionMinutes, usable, volumeTargets, warmupSets, weekOf } from './generator.ts';
 import { blankProfile, defaultWeekdays, type Level, type Profile } from './profile.ts';
 import { addDays } from './dates.ts';
-import { bestE1rm, correctSet, e1rm, easeOff, historyOf, lastDone, loadOf, maxTests, plateau, stallCause, suggestNext, weeksInUse, type StallFacts } from './progress.ts';
+import { bestE1rm, correctSet, e1rm, easeOff, historyOf, lastDone, loadOf, maxTests, plateau, recordsIn, stallCause, suggestNext, weeksInUse, type StallFacts } from './progress.ts';
 import { earlyDeload, falling, measuredSigns, nightsNow, SLEEPLESS, WEAKER } from './recovery.ts';
 import { parseState, type SessionLog } from './store.ts';
 
@@ -194,7 +194,7 @@ test('the assisted machine counts backwards: fewer kg of help is progress', () =
   assert.equal(suggestNext(pull, rx, sets(40, hi), 30).kg, 35);
   assert.equal(suggestNext(pull, rx, sets(40, lo, rx.lastRpe - 2), 30).kg, 35);
   assert.equal(suggestNext(pull, rx, sets(40, lo, 10), 30).kg, rx.lastRpe < 9 ? 45 : 40);
-  assert.match(suggestNext(pull, rx, sets(5, hi), 30).note, /libere/);
+  assert.match(suggestNext(pull, rx, sets(5, hi), 30).note, /Pull-Up/);
   assert.equal(correctSet(pull, 40, 10, 8, 30)?.kg, 50, 'too hard: more help');
   assert.equal(correctSet(pull, 40, 6.5, 8, 30)?.kg, 35, 'too easy: less help');
   assert.equal(correctSet(free, 0, 10, 8, 30), null, 'nothing to take off the body');
@@ -268,6 +268,15 @@ test('a deload is light on purpose: it stays out of the history, and the weight 
   assert.equal(fours.kg, 75);
 });
 
+test('a record is a best against an earlier day, never the first time and never in a deload', () => {
+  const first = log('2027-01-04', 100), better = log('2027-01-11', 105), same = log('2027-01-18', 105), light = log('2027-01-25', 140, 8, { light: true });
+  const all = [first, better, same, light], found = (l: SessionLog) => recordsIn(l, all, 120).map((r) => [r.e.id, r.max]);
+  assert.deepEqual(found(first), []);
+  assert.deepEqual(found(better), [['leg_press', e1rm(105, 8, 8)]]);
+  assert.deepEqual(found(same), []);
+  assert.deepEqual(found(light), []);
+});
+
 test('the log shows two deload signs by itself', () => {
   const h = (list: number[]) => list.map((kg, i) => ({ date: `2027-01-0${i + 1}`, sets: [{ kg, reps: 8, rpe: 8 }] }));
   assert.ok(falling(h([100, 100, 94, 92])));
@@ -294,6 +303,7 @@ test('a backup is parsed field by field, and what the app no longer keeps is dro
   assert.equal(parseState({ book: { n: 7 } }).auto.program, false, 'an older save that follows a program picked it by hand');
   assert.deepEqual(parseState({ auto: { program: true, sets: { a: { by: 1, until: '' }, b: { by: 'x' } }, changes: [{ id: '1', date: '2027-01-01', kind: 'sets' }, { id: '2', date: '2027-01-01', kind: 'zz' }] } }).auto,
     { program: true, sets: { a: { by: 1, until: '' } }, block: '', since: '', changes: [{ id: '1', date: '2027-01-01', kind: 'sets', slot: '', text: '', why: '', before: '', undone: false }] });
+  assert.equal(parseState({ auto: { changes: [{ id: '1', date: '2026-12-23', kind: 'program', text: 'Programul 15 din carte: sus / jos + împins / tras / picioare, 5 zile' }] } }).auto.changes[0]?.text, 'Programul 15 din carte: Upper/Lower + Push/Pull/Legs, 5 zile');
   assert.equal(s.profile?.why, '');
   assert.equal(s.early, null);
   assert.deepEqual(parseState({ early: { from: '2026-12-22', until: '2026-12-27', start: '2026-11-30' } }).early, { from: '2026-12-22', until: '2026-12-27', start: '2026-11-30' });

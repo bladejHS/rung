@@ -41,41 +41,42 @@ export function bookWeekdays(days: BookDay[]): number[] {
 }
 
 const FOCUS: Record<string, string> = { Strength: 'accent pe forță', Hypertrophy: 'accent pe mușchi', 'Muscle Endurance': 'accent pe rezistență musculară' };
-const DAY: Record<string, string> = { 'Full Body': 'Tot corpul', Upper: 'Sus', Lower: 'Jos', Push: 'Împins', Pull: 'Tras', Legs: 'Picioare' };
-const PHOTO: Record<string, string> = { Upper: 'cable', Lower: 'hero', Push: 'dumbbell', Pull: 'machine', Legs: 'hero' };
+/** The photos of each kind of day: the first for its first day in the week, the next for its second. */
+const PHOTOS: Record<string, string[]> = { Upper: ['barbell', 'handstand', 'gloves'], Lower: ['road', 'turf'], Push: ['handstand', 'gloves'], Pull: ['plate', 'barbell'], Legs: ['road', 'turf'] };
+const FULL = ['boxer', 'road', 'handstand', 'barbell', 'turf', 'gloves'];
 
 export function dayName(d: BookDay): { name: string; focus: string; kind: string } {
   const m = /^(.+?) #(\d)(?: \((.+) Focus\))?$/.exec(d.name);
   if (!m) return { name: d.name, focus: '', kind: '' };
   const kind = m[1] ?? '';
-  return { name: `${DAY[kind] ?? kind} ${m[2]}`, focus: FOCUS[m[3] ?? ''] ?? '', kind };
+  return { name: `${kind} ${m[2]}`, focus: FOCUS[m[3] ?? ''] ?? '', kind };
 }
 
 export function splitName(b: BookProgram): string {
   const n = b.days.length;
-  const base = b.split.startsWith('Full') ? 'Tot corpul' : b.split.startsWith('Push') ? 'Împins / tras / picioare' : /push/i.test(b.split) ? 'Sus / jos + împins / tras / picioare' : 'Sus / jos';
+  const base = b.split.startsWith('Full') ? 'Full Body' : b.split.startsWith('Push') ? 'Push/Pull/Legs' : /push/i.test(b.split) ? 'Upper/Lower + Push/Pull/Legs' : 'Upper/Lower';
   return `${base}, ${n} zile`;
 }
 
 export const levelName = (b: BookProgram) => (b.level === 'Beginner' ? 'Începător' : b.level === 'Advanced' ? 'Avansat' : b.level === 'All levels' ? 'Toate nivelurile' : 'Intermediar și avansat');
 export const goalName = (b: BookProgram) => (isShort(b) ? 'Mușchi și forță, în timp puțin' : 'Mușchi și forță');
 
-interface Option { e: Exercise; en: string; from: 0 | 1 | 2 }
+interface Option { e: Exercise; from: 0 | 1 | 2 }
 
 /** The printed exercise and its substitutions. The table leaves the help on pull-ups to the lifter ("optional assistance"):
- *  whoever is too heavy for free ones gets the machine under the same name. */
+ *  whoever is too heavy for free ones gets the machine. */
 function options(r: BookRow, p: Profile): Option[] {
   const list: Option[] = [], help = exerciseById('assisted_pull');
-  const add = (id: string, en: string, from: 0 | 1 | 2) => {
+  const add = (id: string, from: 0 | 1 | 2) => {
     const own = exerciseById(id), e = own && help && id === 'pull_up' && tooHeavy(own, p) && !whyNot(help, p) ? help : own;
-    if (e && !list.some((o) => o.e.id === e.id)) list.push({ e, en, from });
+    if (e && !list.some((o) => o.e.id === e.id)) list.push({ e, from });
   };
-  add(r.id, r.en, 0); add(r.s1id, r.s1, 1); add(r.s2id, r.s2, 2);
+  add(r.id, 0); add(r.s1id, 1); add(r.s2id, 2);
   return list;
 }
 
 /** `skip`: nothing in the library suits the answers, so the row is left out. */
-export interface Choice { e: Exercise; en: string; swapped: string; skip?: boolean }
+export interface Choice { e: Exercise; swapped: string; skip?: boolean }
 
 /** The exercise done for each row of a day: the printed one, a printed substitution, or the nearest one in the library. */
 export function choices(day: BookDay, p: Profile, picked: (row: number) => string | undefined): Choice[] {
@@ -85,18 +86,15 @@ export function choices(day: BookDay, p: Profile, picked: (row: number) => strin
     const opts = lists[j] ?? [], own = opts.find((o) => o.from === 0)?.e;
     const chosen = picked(j);
     const byHand = chosen ? exerciseById(chosen) : undefined;
-    if (byHand) {
-      const asPrinted = byHand.id === r.id || byHand.id === own?.id;
-      return { e: byHand, en: asPrinted ? r.en : opts.find((o) => o.e.id === byHand.id)?.en ?? '', swapped: asPrinted ? '' : 'în locul celui din tabel' };
-    }
+    if (byHand) return { e: byHand, swapped: byHand.id === r.id || byHand.id === own?.id ? '' : 'în locul celui din tabel' };
     const why = own ? whyNot(own, p) : 'nu e în bibliotecă';
-    if (own && !why) return { e: own, en: r.en, swapped: '' };
+    if (own && !why) return { e: own, swapped: '' };
     const printed = opts.find((o) => o.from > 0 && !whyNot(o.e, p) && !taken.has(o.e.id));
-    if (printed) { taken.add(printed.e.id); return { e: printed.e, en: printed.en, swapped: `${why}; înlocuirea ${printed.from} din carte` }; }
+    if (printed) { taken.add(printed.e.id); return { e: printed.e, swapped: `${why}; înlocuirea ${printed.from} din carte` }; }
     const near = own ? EXERCISES.find((e) => e.pattern === own.pattern && !whyNot(e, p) && !taken.has(e.id)) : undefined;
-    if (near) { taken.add(near.id); return { e: near, en: '', swapped: `${why}; nici înlocuirile din carte nu se potrivesc, așa că aplicația a ales același tipar` }; }
+    if (near) { taken.add(near.id); return { e: near, swapped: `${why}; nici înlocuirile din carte nu se potrivesc, așa că aplicația a ales același tipar` }; }
     const last = own ?? opts[0]?.e ?? EXERCISES[0]!;
-    return { e: last, en: r.en, swapped: `scos: ${why}, iar biblioteca nu are o variantă potrivită`, skip: true };
+    return { e: last, swapped: `scos: ${why}, iar biblioteca nu are o variantă potrivită`, skip: true };
   });
 }
 
@@ -108,7 +106,7 @@ function planned(r: BookRow, c: Choice, slotKey: string, first: boolean, p: Prof
     slotKey, exerciseId: c.e.id, role: c.e.tier, sets: r.ws, reps, earlyRpe: middle(r.early), lastRpe: middle(r.last), rest: restMinutes(r.rest),
     warmups: first ? wu[1] : wu[0], technique: TECH[r.tech] ?? null, superset: r.ss || null,
     subs: options(r, p).map((o) => o.e.id).filter((id) => id !== c.e.id).slice(0, 2),
-    book: { en: c.en, warmups: show(r.wu), reps: repsText, early: show(r.early), last: show(r.last), rest: show(r.rest), time: show(r.time), swapped: c.swapped },
+    book: { warmups: show(r.wu), reps: repsText, early: show(r.early), last: show(r.last), rest: show(r.rest), time: show(r.time), swapped: c.swapped },
   };
 }
 
@@ -137,15 +135,15 @@ function strengthenWeak(sessions: SessionPlan[], p: Profile): number {
 /** A book program in the shape the screens already use. */
 export function fromBook(b: BookProgram, p: Profile, swaps: Record<string, string>, weekdays: number[]): Program {
   const days = weekdays.length === b.days.length ? [...weekdays].sort((x, y) => x - y) : bookWeekdays(b.days);
-  const photos = ['hero', 'dumbbell', 'machine', 'cable', 'hero'];
   const sessions: SessionPlan[] = b.days.map((d, i) => {
     const picks = choices(d, p, (j) => swaps[slotOf(b.n, i, j)]);
     const exercises = d.rows.flatMap((r, j) => { const c = picks[j]; return c && !c.skip ? [planned(r, c, slotOf(b.n, i, j), j === 0, p)] : []; });
     // a partner left out: the other half is done on its own
     for (const x of exercises) if (d.rows.filter((r) => r.ss && r.ss === x.superset).length > 1 && !exercises.some((y) => y !== x && y.superset === x.superset)) x.superset = null;
     const { name, focus, kind } = dayName(d);
-    const top = muscles(exercises);
-    return { id: `B${b.n}-${i + 1}`, name, focus: focus ? `${top}, ${focus}` : top, photo: PHOTO[kind] ?? photos[i] ?? 'hero', weekday: days[i] ?? i, exercises, minutes: Math.round(middle(d.time)), time: show(d.time) };
+    const top = muscles(exercises), photos = PHOTOS[kind] ?? FULL;
+    const before = PHOTOS[kind] ? b.days.slice(0, i).filter((x) => dayName(x).kind === kind).length : i;
+    return { id: `B${b.n}-${i + 1}`, name, focus: focus ? `${top}, ${focus}` : top, photo: photos[before % photos.length] ?? 'boxer', weekday: days[i] ?? i, exercises, minutes: Math.round(middle(d.time)), time: show(d.time) };
   });
   const extra = strengthenWeak(sessions, p);
   const vol = weeklyVolume(sessions), target = volumeTargets({ level: p.level, minutes: isShort(b) ? 45 : 90, weak: [] });

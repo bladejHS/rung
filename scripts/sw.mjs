@@ -1,5 +1,6 @@
 // Writes dist/sw.js: precaches every built file under a version derived from their content.
-// A new deploy = a new version: the next launch installs it, the one after runs it.
+// A new deploy = a new version: the next launch installs it, the one after runs it. The launch images stay out:
+// the phone asks for one only while the app is being added to the home screen.
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
@@ -14,7 +15,7 @@ function walk(dir) {
 }
 
 const files = walk(DIST)
-  .filter((f) => !/sw\.js$|\.map$|OFL\.txt$/.test(f))
+  .filter((f) => !/sw\.js$|\.map$|OFL-\w+\.txt$|[\\/]start[\\/]/.test(f))
   .sort();
 const hash = createHash('sha256');
 for (const f of files) hash.update(f).update(readFileSync(f));

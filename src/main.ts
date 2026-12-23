@@ -1,74 +1,80 @@
-/* RUNG: routing, the bottom bar, the sheet, the opening, and one delegated listener for every screen. */
+/* RUNG: routing with the way back, the bars, the sheet, the opening, and one delegated listener for every screen. */
 import './styles.css';
-import { render, route, setRenderer, state, toast, today, go } from './ui/core.ts';
-import { homeHtml, markCardio, markSvg, saveWhy } from './ui/home.ts';
+import { go, render, route, setRenderer, state, today } from './ui/core.ts';
+import { homeHtml, markCardio, pickDay, saveWhy, SECTIONS, tile } from './ui/home.ts';
 import { quizBind, quizHtml } from './ui/quiz.ts';
 import { pickSwap, programHtml, swapSheet } from './ui/program.ts';
-import { addRest, keepAwake, sessionBind, sessionHtml, stopRest } from './ui/session.ts';
+import { addRest, keepAwake, rate, sessionBind, sessionHtml, stopRest } from './ui/session.ts';
 import { ladderHtml, markRead, rungHtml } from './ui/ladder.ts';
-import { dimmerText, exerciseHtml, maxSubmit, techniqueHtml } from './ui/technique.ts';
+import { dimmerText, exerciseHtml, maxSubmit, runPillar, techniqueHtml } from './ui/technique.ts';
 import { markPhotos, progressHtml } from './ui/progress.ts';
-import { markSign, recoveryHtml, recoverySubmit, togglePain, toggleSign } from './ui/recovery.ts';
+import { hoursText, markSign, recoveryHtml, recoverySubmit, togglePain, toggleSign } from './ui/recovery.ts';
 import { chapterHtml, chaptersHtml, hitsHtml, markSection, refreshBook, scrollToSection, submitUnlock } from './ui/book.ts';
 import { bookProgramHtml, followSheet, programsHtml, setFilter, submitFollow } from './ui/bookprograms.ts';
 import { cloudAction, cloudInit } from './ui/cloud.ts';
 import { letPilotPick, pilot, pilotHtml, undo } from './ui/pilot.ts';
 import { importBackup, saveBodyKg, settingsAction, settingsHtml } from './ui/settings.ts';
+import { carry, change, dragSheet, fold, followScroll, glides, haptic, patch, scrolled, scrub, still, watch, type Way } from './ui/motion.ts';
 
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');
+const bar = document.getElementById('bar');
 const sheet = document.getElementById('sheet');
 
 const TABS: [string, string, string][] = [
-  ['home', 'Azi', '<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>'],
-  ['program', 'Program', '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>'],
-  ['ladder', 'Scara', '<path d="M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8"/>'],
-  ['progress', 'Progres', '<path d="M4 19 10 12l4 4 6-8"/><path d="M15 8h5v5"/>'],
-  ['more', 'Mai mult', '<circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/>'],
+  ['home', 'Azi', '<path d="M3 18.5h18M6.5 18.5a5.5 5.5 0 0 1 11 0M12 5.5v3M5 9.6l1.9 1.6M19 9.6l-1.9 1.6"/>'],
+  ['program', 'Program', '<path d="M6.5 5h11A2.5 2.5 0 0 1 20 7.5v10a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-10A2.5 2.5 0 0 1 6.5 5M8.5 3v3.5M15.5 3v3.5M8 11h8M8 15.5h5"/>'],
+  ['ladder', 'Scara', '<path d="M8 3v18M16 3v18M8 7.5h8M8 12h8M8 16.5h8"/>'],
+  ['progress', 'Progres', '<path d="M4 18 9.5 11.5l4 3.5L20 7M15 7h5v5"/>'],
+  ['more', 'Mai mult', '<path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/>'],
 ];
+/** The tab a screen belongs to, and the screen above it when there is no way back. */
+const TAB: Record<string, string> = { session: 'program', books: 'program', bp: 'program', rung: 'ladder', technique: 'more', recovery: 'more', auto: 'more', settings: 'more', ex: 'more', cartea: 'more', cap: 'more' };
+const ABOVE: Record<string, string> = { rung: 'ladder', bp: 'books', cap: 'cartea', ex: 'technique' };
+const isTab = (name: string) => TABS.some(([id]) => id === name);
 
-const MORE: [string, string, string][] = [
-  ['cartea', 'Cartea', 'Capitolele, punct cu punct'],
-  ['books', 'Programele din carte', 'Toate cele 20, copiate'],
-  ['technique', 'Tehnică', 'Biblioteca, pilonul, 1RM'],
-  ['recovery', 'Recuperare', 'Somn, descărcare, durere'],
-  ['auto', 'Pilot automat', 'Ce am schimbat și de ce'],
-  ['settings', 'Setări', 'Chestionar, backup, surse'],
-];
-
-function paintNav(active: string): void {
-  if (!nav) return;
-  const tab = ['technique', 'recovery', 'auto', 'settings', 'ex', 'cartea', 'cap'].includes(active) ? 'more' : ['session', 'books', 'bp'].includes(active) ? 'program' : active === 'rung' ? 'ladder' : active;
-  nav.innerHTML = TABS.map(([id, label, icon]) => `<a href="${id === 'more' ? '#' : `#/${id}`}" ${id === 'more' ? 'data-more' : ''} class="${tab === id ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${label}</span></a>`).join('');
+function paintBars(name: string): void {
+  if (nav) {
+    if (!nav.childElementCount) nav.innerHTML = `<i class="pin" aria-hidden="true"></i>${TABS.map(([id, label, icon]) => `<a href="${id === 'more' ? '#' : `#/${id}`}" ${id === 'more' ? 'data-more' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${icon.replace('<path', '<path pathLength="1"')}</svg><span>${label}</span></a>`).join('')}`;
+    const at = TABS.findIndex(([id]) => id === (TAB[name] ?? name));
+    nav.style.setProperty('--at', String(Math.max(0, at)));
+    nav.querySelectorAll('a').forEach((a, i) => { a.classList.toggle('on', i === at); if (i === at) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    nav.classList.toggle('hidden', name === 'quiz' || name === 'session');
+  }
+  const title = bar?.querySelector('b'), h1 = app?.querySelector('h1');
+  if (title) title.textContent = name === 'home' ? 'Azi' : h1?.getAttribute('aria-label') ?? h1?.textContent ?? '';
+  bar?.classList.toggle('sub', !isTab(name) && name !== 'quiz');
+  bar?.classList.toggle('gone', name === 'quiz');
 }
 
 function openSheet(html: string): void {
   if (!sheet) return;
-  sheet.innerHTML = `<div class="sheet-bg" data-close></div><div class="sheet-card">${html}</div>`;
+  sheet.innerHTML = `<div class="sheet-bg" data-close></div><div class="sheet-card" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
+  // the first frame closed, the next one open: otherwise nothing moves
+  sheet.getBoundingClientRect();
   sheet.classList.add('on');
+  sheet.querySelector<HTMLElement>('.sheet-card')?.focus({ preventScroll: true });
 }
 function closeSheet(): void { sheet?.classList.remove('on'); }
 
-/** Numbers count up when a screen opens. */
-function countUp(root: HTMLElement): void {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  root.querySelectorAll<HTMLElement>('[data-count]').forEach((el) => {
-    const end = Number(el.dataset['count']);
-    if (!Number.isFinite(end) || end <= 0) return;
-    const t0 = performance.now();
-    const tick = (t: number) => {
-      const k = Math.min(1, (t - t0) / 700);
-      el.textContent = String(Math.round(end * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
-  });
-}
+// ---- the way through the app: each entry of the history knows its place and where it was scrolled
+const placeOf = (): number | null => { const s: unknown = history.state; return typeof s === 'object' && s !== null && 'i' in s && typeof s.i === 'number' ? s.i : null; };
+const tops: number[] = [];
+let at = placeOf() ?? 0;
+if (placeOf() == null) history.replaceState({ i: 0 }, '');
+history.scrollRestoration = 'manual';
 
-/** The screen on show, and the day it was drawn on. */
-let shown = '', drawnOn = '';
+function back(): void { if (at > 0) history.back(); else go(ABOVE[shown] ?? 'home'); }
 
-function view(): void {
+/** A range such as 8–10, a page number and a short name such as Pull-Up stay on one line. */
+const whole = (html: string) => html.replace(/(\d)–(?=\d)/g, '$1\u2060–\u2060').replace(/\bp\. (?=\d)/g, 'p.\u00a0').replace(/\b(Pull|Push|Chin|Step|Sit|EZ|T)-(?=[A-Z])/g, '$1\u2060-\u2060');
+
+/** The screen on show, its address, and the day it was drawn on. */
+let shown = '', address = '', drawnOn = '';
+/** A tile is lending its photo to the screen being opened. */
+let lent = false;
+
+function view(way: Way = 'none', top = 0): void {
   if (!app) return;
   const [name = 'home', a, b] = route();
   if (!state.profile && name !== 'quiz') { location.replace('#/quiz'); return; }
@@ -77,68 +83,90 @@ function view(): void {
   if (shown === 'session' && name !== 'session') pilot();
   if (name === 'rung') markRead(a ?? '');
   void keepAwake(name === 'session');
-  shown = name; drawnOn = today();
+  const from = address, before = shown;
+  shown = name; address = location.hash; drawnOn = today();
   const html: Record<string, () => string> = {
     quiz: quizHtml, home: homeHtml, program: programHtml, ladder: ladderHtml, technique: techniqueHtml,
     progress: progressHtml, recovery: recoveryHtml, auto: pilotHtml, settings: settingsHtml,
     session: () => sessionHtml(a ?? '', b), rung: () => rungHtml(a ?? ''), ex: () => exerciseHtml(a ?? ''),
     cartea: chaptersHtml, cap: () => chapterHtml(a ?? '', b), books: programsHtml, bp: () => bookProgramHtml(a ?? ''),
   };
-  const make = html[name] ?? homeHtml;
-  document.body.dataset['view'] = name;
-  app.innerHTML = `<main class="view">${make()}</main>`;
-  nav?.classList.toggle('hidden', name === 'quiz');
-  paintNav(name);
-  if (name === 'quiz') quizBind(toast);
-  if (name === 'session') sessionBind(a ?? '', b);
-  if (name === 'cap') scrollToSection(b);
-  countUp(app);
-  requestAnimationFrame(() => app.querySelector('.view')?.classList.add('in'));
+  const inner = whole((html[name] ?? homeHtml)()), live = app.firstElementChild;
+  if (live && from === address) {
+    patch(live, inner);
+    paintBars(name); watch(app); scrolled();
+    return;
+  }
+  const wipe = !lent && way !== 'back' && glides(way), kind = lent ? 'lent' : way === 'back' ? 'calm' : wipe ? 'wiped' : '';
+  lent = false;
+  change(() => {
+    document.body.dataset['view'] = name;
+    document.body.classList.remove('building');
+    document.querySelector('.finale')?.remove();
+    app.innerHTML = `<main class="view ${kind}" tabindex="-1">${inner}</main>`;
+    paintBars(name);
+    if (name === 'quiz') quizBind();
+    if (name === 'session') sessionBind(a ?? '', b);
+    if (before) app.querySelector('main')?.focus({ preventScroll: true });
+    scrollTo({ top });
+    if (name === 'cap' && way !== 'back') scrollToSection(b);
+    // on the way back the photo returns to the tile it came from
+    if (way === 'back') {
+      const tileOf = [...app.querySelectorAll('[data-carry]')].find((x) => x.getAttribute('href') === from), box = tileOf?.getBoundingClientRect();
+      if (box && box.bottom > 0 && box.top < innerHeight) carry(tileOf);
+    }
+    watch(app); scrolled();
+  }, way, wipe);
 }
 
-setRenderer(view);
+setRenderer(() => view());
 
-/** A change that redraws the same screen leaves the reader where they were. */
-function keepPlace(change: () => void): void {
-  const y = scrollY;
-  change();
-  scrollTo({ top: y });
-}
-
-let lastRoute = location.hash;
+// Safari draws its own transition while a finger swipes back: ours on top of it would play twice
+let drawn = false;
+addEventListener('popstate', (ev) => { drawn = ev.hasUAVisualTransition === true; });
 addEventListener('hashchange', () => {
-  const same = lastRoute.split('/')[1] === location.hash.split('/')[1];
-  lastRoute = location.hash;
-  // before the redraw: a chapter opened at a section scrolls to it itself
-  if (!same) scrollTo({ top: 0 });
-  view();
+  tops[at] = scrollY;
+  const known = placeOf(), next = route()[0] ?? 'home', here = known ?? at + 1;
+  if (known == null) history.replaceState({ i: here }, '');
+  const order = (n: string) => TABS.findIndex(([id]) => id === n);
+  const way: Way = drawn ? 'none' : isTab(shown) && isTab(next) ? (order(next) >= order(shown) ? 'tab-next' : 'tab-prev') : here < at ? 'back' : 'in';
+  drawn = false; at = here;
+  view(way, known == null ? 0 : tops[here] ?? 0);
 });
 
 document.addEventListener('click', (ev) => {
   // an icon is an SVGElement, not an HTMLElement: a tap right on it must count too
   const t = ev.target;
   if (!(t instanceof Element)) return;
-  const el = t.closest<HTMLElement>('[data-more],[data-close],[data-swap],[data-pick],[data-pillar],[data-photo],[data-rest],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud]');
+  const box = t.closest('summary')?.parentElement;
+  if (box instanceof HTMLDetailsElement) { ev.preventDefault(); fold(box); return; }
+  const link = t.closest<HTMLAnchorElement>('a[data-carry]');
+  if (link) lent = link.getAttribute('href') !== location.hash && carry(link);
+  const el = t.closest<HTMLElement>('[data-back],[data-more],[data-close],[data-day],[data-swap],[data-pick],[data-pillar],[data-photo],[data-rest],[data-rate],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud]');
   if (!el) return;
   const d = el.dataset;
+  if (d['back'] != null) { back(); return; }
   if (d['more'] != null) {
     ev.preventDefault();
-    openSheet(`<div class="sheet-in"><h3>Secțiuni</h3>${MORE.map(([id, l, s]) => `<a class="opt-btn" href="#/${id}"><b>${l}</b><small>${s}</small></a>`).join('')}</div>`);
+    haptic();
+    openSheet(`<div class="sheet-in"><h2>Secțiuni</h2><div class="pair">${[...SECTIONS.filter((x) => x.go !== 'ladder'), { go: 'settings', title: 'Setări', line: 'Profil, legături, surse', img: 'rack' }].map(tile).join('')}</div></div>`);
     return;
   }
   if (d['close'] != null) { closeSheet(); return; }
+  if (d['day'] != null) { pickDay(Number(d['day'])); return; }
   if (d['swap']) { openSheet(swapSheet(d['swap'])); return; }
   if (d['pick'] != null) { pickSwap(d['pick']); return; }
   if (d['follow']) { openSheet(followSheet(d['follow'])); return; }
   if (d['letpick'] != null) { letPilotPick(); return; }
-  if (d['undo']) { keepPlace(() => undo(d['undo'] ?? '')); return; }
-  if (d['cardio'] != null) { keepPlace(() => markCardio(Number(d['cardio']))); return; }
+  if (d['undo']) { undo(d['undo']); return; }
+  if (d['cardio'] != null) { markCardio(Number(d['cardio'])); return; }
   if (d['cloud']) { cloudAction(d['cloud']); return; }
   if (d['bf']) { setFilter(d['bf']); return; }
-  if (d['pain']) { keepPlace(() => togglePain(d['pain'] ?? '')); return; }
-  if (d['openall'] != null) { app?.querySelectorAll('details.bsec').forEach((x) => x.setAttribute('open', '')); return; }
-  if (d['pillar'] != null) { el.classList.toggle('lit'); return; }
-  if (d['photo'] != null) { keepPlace(markPhotos); return; }
+  if (d['pain']) { togglePain(d['pain']); return; }
+  if (d['openall'] != null) { app?.querySelectorAll<HTMLDetailsElement>('details.bsec:not([open])').forEach(fold); return; }
+  if (d['pillar'] != null) { runPillar(el); return; }
+  if (d['photo'] != null) { markPhotos(); return; }
+  if (d['rate']) { rate(Number(d['rate'])); return; }
   if (d['rest'] === 'stop') { stopRest(); return; }
   if (d['rest'] === 'add') { addRest(30); return; }
   settingsAction(el);
@@ -151,17 +179,20 @@ document.addEventListener('submit', (ev) => {
   if (f.dataset['form'] === 'unlock') { void submitUnlock(f); return; }
   if (f.dataset['form'] === 'follow') { submitFollow(f); return; }
   if (f.dataset['form'] === 'why') { saveWhy(f); return; }
-  if (f.dataset['form'] === 'bodykg') { keepPlace(() => saveBodyKg(f)); return; }
+  if (f.dataset['form'] === 'bodykg') { saveBodyKg(f); return; }
   if (!maxSubmit(f)) recoverySubmit(f);
 });
 
 document.addEventListener('input', (ev) => {
   const t = ev.target;
-  if (t instanceof HTMLInputElement && t.dataset['dimmer'] != null) {
-    const out = document.getElementById('dim-out');
-    if (out) out.innerHTML = dimmerText(Number(t.value));
+  if (!(t instanceof HTMLInputElement)) return;
+  if (t.type === 'range') {
+    t.style.setProperty('--at', String((Number(t.value) - Number(t.min)) / (Number(t.max) - Number(t.min))));
+    haptic();
+    const out = document.getElementById(t.dataset['sleep'] != null ? 'sleep-out' : 'dim-out');
+    if (out) patch(out, t.dataset['sleep'] != null ? hoursText(Number(t.value)) : dimmerText(Number(t.value)));
   }
-  if (t instanceof HTMLInputElement && t.dataset['booksearch'] != null) {
+  if (t.dataset['booksearch'] != null) {
     const hits = document.getElementById('book-hits'), list = document.getElementById('book-list');
     const html = hitsHtml(t.value);
     if (hits) hits.innerHTML = html;
@@ -173,7 +204,8 @@ document.addEventListener('change', (ev) => {
   const t = ev.target;
   if (t instanceof HTMLInputElement && t.dataset['sign'] != null) {
     const sign = Number(t.dataset['sign']), on = t.checked;
-    if (shown === 'session') markSign(sign, on); else keepPlace(() => toggleSign(sign, on));
+    haptic();
+    if (shown === 'session') markSign(sign, on); else toggleSign(sign, on);
   }
   if (t instanceof HTMLInputElement && t.id === 'imp' && t.files?.[0]) void importBackup(t.files[0]);
 });
@@ -184,20 +216,27 @@ document.addEventListener('toggle', (ev) => {
   if (t instanceof HTMLDetailsElement && t.open && t.dataset['sec']) markSection(t.dataset['sec']);
 }, true);
 
-/** The opening: the ladder's ten rungs light up from the bottom, then the name. Once a day; short and skippable. */
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeSheet(); });
+
+/** The opening: ten rungs climb between their rails, then stretch across the whole screen and open onto Azi like slats.
+ *  Once a day; short and skippable. */
 function opening(): void {
   const el = document.getElementById('opening');
   if (!el) return;
-  const key = 'rung:opened';
-  const day = new Date().toDateString();
+  const key = 'rung:opened', day = new Date().toDateString();
   let seen = false;
   try { seen = localStorage.getItem(key) === day; localStorage.setItem(key, day); } catch { seen = false; }
-  if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.remove(); return; }
-  el.innerHTML = `<div class="op-in">${markSvg()}<b>RUNG</b><span>treaptă cu treaptă</span></div>`;
-  el.classList.add('play');
-  const done = () => { el.classList.add('out'); window.setTimeout(() => el.remove(), 600); };
+  if (seen || still()) { el.remove(); return; }
+  el.innerHTML = `${Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"><b></b></i>`).join('')}<span class="op-rail"></span><span class="op-rail right"></span><strong>${[...'RUNG'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</strong>`;
+  document.body.classList.add('opening');
+  const done = () => {
+    if (el.classList.contains('out')) return;
+    el.classList.add('out');
+    document.body.classList.remove('opening');
+    window.setTimeout(() => el.remove(), 1000);
+  };
   el.addEventListener('click', done, { once: true });
-  window.setTimeout(done, 2300);
+  window.setTimeout(done, 1900);
 }
 
 // left open overnight: the new day gets its own plan. In a session only the screen lock is taken back.
@@ -211,15 +250,17 @@ document.addEventListener('visibilitychange', () => {
 
 opening();
 cloudInit();
+followScroll();
+if (sheet) dragSheet(sheet, closeSheet);
+if (app) scrub(app);
 if (!location.hash) location.replace(state.profile ? '#/home' : '#/quiz');
 if (route()[0] !== 'session') pilot();
-view();
-if (!state.profile && route()[0] !== 'quiz') go('quiz');
+view('none', 0);
 
 void refreshBook();
 // the log lives only here: ask the browser not to clear it when space runs low
 if (state.profile && 'storage' in navigator) void navigator.storage.persist().catch(() => false);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  addEventListener('load', () => { void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`); });
+  addEventListener('load', () => { navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => { /* private window or blocked: only the use without a connection is lost */ }); });
 }

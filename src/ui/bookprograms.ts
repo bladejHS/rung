@@ -1,11 +1,12 @@
 /* The twenty programs of chapter 15: the list with its filters, each program with its printed tables, and following one. */
-import { exerciseById } from '../data/exercises.ts';
 import type { BookDay, BookProgram, BookRow } from '../logic/book.ts';
 import { follow } from '../logic/autopilot.ts';
 import { bookWeekdays, choices, dayName, goalName, isShort, levelName, programByNumber, recommend, show, slotOf, splitName } from '../logic/bookprogram.ts';
 import { TECHNIQUE_NAMES } from '../logic/generator.ts';
-import { chapterRef, lockHtml } from './book.ts';
-import { commit, DAY_SHORT, esc, go, hero, library, render, state, toast, today } from './core.ts';
+import { lockHtml, onward } from './book.ts';
+import { CHEVRON, commit, DAY_SHORT, esc, go, hero, library, render, state, toast, today } from './core.ts';
+import { haptic } from './motion.ts';
+import { effort } from './program.ts';
 
 const TECH: Record<string, { ro: string; en: string }> = {
   LP: { ro: TECHNIQUE_NAMES.lengthened.name, en: 'Lengthened Partials (Extended Set)' }, DS: { ro: TECHNIQUE_NAMES.drop.name, en: 'Dropset' },
@@ -14,7 +15,7 @@ const TECH: Record<string, { ro: string; en: string }> = {
 
 const filter = { days: 0, level: '', short: '' };
 
-const locked = () => `${hero('hero', chapterRef(15), 'Programele din carte')}<div class="pad">${lockHtml('Programele sunt încuiate pe acest telefon')}</div>`;
+const locked = () => `${hero('boxer', 'Programele din carte')}<div class="pad">${lockHtml('Programele sunt încuiate pe acest telefon')}</div>`;
 
 function fits(b: BookProgram): boolean {
   if (filter.days && b.days.length !== filter.days) return false;
@@ -25,7 +26,7 @@ function fits(b: BookProgram): boolean {
 const chip = (key: string, value: string, label: string, on: boolean) => `<button class="fchip ${on ? 'on' : ''}" data-bf="${key}:${value}" aria-pressed="${on}">${label}</button>`;
 
 function programCard(b: BookProgram, tag: string): string {
-  return `<a class="chap prog rise ${tag === 'activ' ? 'read' : ''}" href="#/bp/${b.n}"><span class="num">${b.n}</span><span class="txt"><b>${esc(splitName(b))}</b><small>${levelName(b)} · ${show(b.time)} min</small></span>${tag ? `<span class="pill">${tag}</span>` : ''}</a>`;
+  return `<a class="chap ${tag === 'activ' ? 'read' : ''}" data-key="${b.n}" data-carry href="#/bp/${b.n}"><span class="num">${b.n}</span><span class="txt"><b>${esc(splitName(b))}</b><small>${levelName(b)}, ${show(b.time)} min</small></span>${tag ? `<span class="tag">${tag === 'activ' ? 'Al tău' : 'Potrivit'}</span>` : ''}</a>`;
 }
 
 export function programsHtml(): string {
@@ -35,12 +36,13 @@ export function programsHtml(): string {
   const first = programByNumber(pack, best[0] ?? 0);
   const active = state.book?.n;
   const list = pack.programs.filter(fits);
-  return `${hero('hero', chapterRef(15), 'Programele din carte', 'Toate cele 20, cu fiecare rând din tabel: serii, repetări, RPE, pauze și înlocuiri.')}
+  return `${hero('boxer', 'Programele din carte', 'Toate cele 20, cu fiecare rând din tabel: serii, repetări, RPE, pauze și înlocuiri.')}
   <div class="pad">
-    ${first ? `<a class="card bookprogs rise" href="#/bp/${first.n}"><span class="kicker">${state.auto.program ? 'Ales de aplicație, după răspunsurile tale' : 'Potrivit cu răspunsurile tale'}</span><h2>Programul ${first.n}: ${esc(splitName(first))}</h2><p class="hint">${p.days} zile, ${levelName(first).toLowerCase()}, ${show(first.time)} de minute${best[1] ? `. Alternativa: programul ${best[1]}` : ''}.</p></a>` : ''}
-    <div class="filters rise"><span class="label">Zile pe săptămână</span><div class="seg">${chip('days', '0', 'Toate', !filter.days)}${[2, 3, 4, 5, 6].map((n) => chip('days', String(n), String(n), filter.days === n)).join('')}</div>
-      <span class="label">Nivel și durată</span><div class="seg">${chip('level', 'beginner', 'Începător', filter.level === 'beginner')}${chip('level', 'more', 'Intermediar și avansat', filter.level === 'more')}${chip('short', 'da', '45–60 min', filter.short === 'da')}${chip('short', 'nu', '60–90 min', filter.short === 'nu')}</div></div>
-    ${list.map((b) => programCard(b, b.n === active ? 'activ' : best.includes(b.n) ? 'potrivit' : '')).join('') || '<p class="hint center">Niciun program cu filtrele acestea.</p>'}</div>`;
+    ${first ? `${onward(`#/bp/${first.n}`, 'barbell', state.auto.program ? 'Ales după răspunsurile tale' : 'Potrivit cu răspunsurile tale', `Programul ${first.n}: ${splitName(first)}`)}<p class="hint" data-in>${p.days} zile, ${levelName(first).toLowerCase()}, ${show(first.time)} de minute${best[1] ? `. Alternativa e programul ${best[1]}` : ''}.</p>` : ''}
+    <section class="sect" data-in data-key="filters"><h2>Toate programele</h2><div class="seg" role="group" aria-label="Zile pe săptămână">${chip('days', '0', 'Toate', !filter.days)}${[2, 3, 4, 5, 6].map((n) => chip('days', String(n), `${n}`, filter.days === n)).join('')}</div>
+      <div class="chips">${chip('level', 'beginner', 'Începător', filter.level === 'beginner')}${chip('level', 'more', 'Intermediar și avansat', filter.level === 'more')}${chip('short', 'da', '45–60 min', filter.short === 'da')}${chip('short', 'nu', '60–90 min', filter.short === 'nu')}</div>
+      <p class="hint">${filter.days ? `${filter.days} zile pe săptămână: ` : ''}${list.length === 1 ? 'un program' : `${list.length} programe`}</p>
+      ${list.map((b) => programCard(b, b.n === active ? 'activ' : best.includes(b.n) ? 'potrivit' : '')).join('') || '<p class="aside">Niciun program cu filtrele acestea. Scoate unul.</p>'}</section></div>`;
 }
 
 export function setFilter(value: string): void {
@@ -48,18 +50,15 @@ export function setFilter(value: string): void {
   if (key === 'days') filter.days = Number(v);
   if (key === 'level') filter.level = filter.level === v ? '' : v;
   if (key === 'short') filter.short = filter.short === v ? '' : v;
-  const y = scrollY;
+  haptic();
   render();
-  scrollTo({ top: y });
 }
-
-const nameOf = (id: string, en: string) => exerciseById(id)?.name ?? en;
 
 function printedTable(d: BookDay): string {
   const head = ['Exercise', 'Last Set Intensity Technique', 'Warm-Up Sets', 'Working Sets', 'Reps', 'Early Set RPE', 'Last Set RPE', 'Rest', 'Substitution Option 1', 'Substitution Option 2', 'Time Estimate'];
   const row = (r: BookRow) => [r.ss ? `Superset ${r.ss}: ${r.en}` : r.en, TECH[r.tech]?.en ?? '', r.wu, String(r.ws), r.reps, r.early, r.last, r.rest, r.printed ?? r.s1, r.s2, r.time ? `${r.time} min` : '']
     .map((x) => `<td>${esc(show(x))}</td>`).join('');
-  return `<details class="orig"><summary>Tabelul original, în engleză</summary><div class="tbl"><div class="scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${d.rows.map((r) => `<tr>${row(r)}</tr>`).join('')}</tbody></table></div></div></details>`;
+  return `<details class="fold orig"><summary><b>Tabelul original, în engleză</b>${CHEVRON}</summary><div class="tbl"><div class="scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${d.rows.map((r) => `<tr>${row(r)}</tr>`).join('')}</tbody></table></div></div></details>`;
 }
 
 function dayHtml(b: BookProgram, d: BookDay, i: number): string {
@@ -68,34 +67,34 @@ function dayHtml(b: BookProgram, d: BookDay, i: number): string {
   const mine = p ? choices(d, p, (j) => (state.book?.n === b.n ? state.swaps[slotOf(b.n, i, j)] : undefined)) : [];
   const rows = d.rows.map((r, j) => {
     const m = mine[j];
-    return `<li class="brow ${r.ss ? 'ss' : ''}">${r.ss ? `<span class="kicker">Superset ${r.ss}</span>` : ''}<a href="#/ex/${r.id}"><b>${esc(nameOf(r.id, r.en))}</b><small>${esc(r.en)}</small></a>
-      <div class="rx"><span><b>${r.ws}</b> serii</span><span><b>${show(r.reps)}</b>${/s$/.test(r.reps) ? '' : ' rep.'}</span><span>RPE <b>${show(r.early)} → ${show(r.last)}</b></span><span>pauză <b>${show(r.rest)}</b></span><span>încălzire <b>${show(r.wu)}</b></span></div>
-      ${r.tech ? `<p class="tech">Ultima serie: ${esc(TECH[r.tech]?.ro ?? r.tech)}</p>` : ''}
-      <p class="subs">Înlocuiri: ${esc(nameOf(r.s1id, r.s1))} sau ${esc(nameOf(r.s2id, r.s2))}</p>
+    return `<li class="brow ${r.ss ? 'ss' : ''}"><a href="#/ex/${r.id}"><b>${esc(r.en)}</b>${r.ss ? `<small>Superset ${r.ss}</small>` : ''}</a>
+      <span class="rx"><b>${r.ws} × ${show(r.reps)}</b><span>${effort(show(r.early), show(r.last), r.ws)}</span><span>pauză ${show(r.rest)}</span></span>
+      <p class="hint">Încălzire: ${show(r.wu)} ${r.wu === '1' ? 'serie' : 'serii'}. Înlocuiri: ${esc(r.s1)} sau ${esc(r.s2)}.${r.tech ? ` Pe ultima serie: ${esc((TECH[r.tech]?.ro ?? r.tech).toLowerCase())}.` : ''}</p>
       ${r.printed ? `<p class="hint">În carte, la prima înlocuire e tipărit „${esc(r.printed)}”, o greșeală de tipar: grupa de mușchi e alta.</p>` : ''}
       ${m?.skip ? `<p class="mine">La tine: ${esc(m.swapped)}</p>` : m?.swapped ? `<p class="mine">La tine: ${esc(m.e.name)} (${esc(m.swapped)})</p>` : ''}</li>`;
   }).join('');
-  const rest = d.rest === '0' ? '' : `<p class="restday">${d.rest === '1' ? 'O zi de pauză' : `${show(d.rest)} zile de pauză`}</p>`;
-  return `<section class="card bday rise"><span class="kicker">Ziua ${i + 1} · ${esc(d.name.replace(/ \(.+\)$/, ''))}</span><h2>${esc(name)}</h2><p class="hint">${show(d.time)} min${focus ? ` · ${esc(focus)}` : ''} · încălzire generală: 5 min cardio ușor și întinderi dinamice</p>
-    <ol class="brows">${rows}</ol>${printedTable(d)}</section>${rest}`;
+  const rest = d.rest === '0' ? '' : `<p class="restday" data-in>${d.rest === '1' ? 'O zi de pauză' : `${show(d.rest)} zile de pauză`}</p>`;
+  return `<details class="plate plan" data-in ${i === 0 ? 'open' : ''}><summary><span class="num">${i + 1}</span><span class="txt"><b>${esc(name)}</b><small>${focus ? `${esc(focus)}, ` : ''}${show(d.time)} min, ${d.rows.length} exerciții</small></span>${CHEVRON}</summary>
+    <ol class="brows">${rows}</ol>${printedTable(d)}</details>${rest}`;
 }
 
 export function bookProgramHtml(arg: string): string {
   const pack = library.pack;
   if (!pack) return locked();
   const b = programByNumber(pack, Number(arg));
-  if (!b) return '<div class="pad"><p>Programul nu există.</p></div>';
+  if (!b) return '<div class="pad gone"><h1>Programul acesta nu există.</h1><a class="primary wide" href="#/books">Înapoi la programe</a></div>';
   const active = state.book?.n === b.n;
-  return `${hero('hero', `Programul ${b.n} · ${levelName(b)}`, splitName(b), `${goalName(b)} · ${show(b.time)} de minute`)}
+  return `${hero('barbell', splitName(b), `${levelName(b)}, ${goalName(b).toLowerCase()}, ${show(b.time)} de minute`, `Programul ${b.n} din carte`)}
   <div class="pad">
-    ${active ? `<p class="coach rise">Acesta e programul tău, ales de ${state.auto.program ? 'aplicație după răspunsurile din chestionar' : 'tine'}. Îl găsești în Azi și în Program.</p><div class="btns rise"><a class="primary" href="#/program">Vezi săptămâna</a>${state.auto.program ? '' : '<button class="ghost" data-letpick>Lasă aplicația să aleagă</button>'}</div>`
-      : `<button class="primary wide rise" data-follow="${b.n}">Urmează programul</button>${state.auto.program ? '<p class="hint rise">Aplicația a ales alt program, după răspunsurile tale. Dacă îl pornești pe acesta, rămâi pe el până îi dai voie să aleagă din nou.</p>' : ''}`}
-    <details class="card rise"><summary><b>Cum se citește</b></summary><ul class="bpoints">
-      <li>RPE are două numere: primul e pentru toate seriile în afară de ultima, al doilea e pentru ultima.</li>
+    ${active ? `<p class="aside" data-in>Acesta e programul tău, ales de ${state.auto.program ? 'aplicație după răspunsurile din chestionar' : 'tine'}.</p><div class="btns" data-in><a class="primary" href="#/program">Vezi săptămâna</a>${state.auto.program ? '' : '<button class="ghost" data-letpick>Lasă aplicația să aleagă</button>'}</div>`
+      : `<button class="primary wide" data-in data-follow="${b.n}">Urmează programul</button>${state.auto.program ? '<p class="hint" data-in>Aplicația a ales alt program, după răspunsurile tale. Dacă îl pornești pe acesta, rămâi pe el până îi dai voie să aleagă din nou.</p>' : ''}`}
+    <details class="fold" data-in><summary><b>Cum se citește</b>${CHEVRON}</summary><ul class="bpoints">
+      <li>RPE spune cât de greu e: la 8 mai ai două repetări în tine, la 10 niciuna. Primul număr e pentru toate seriile în afară de ultima.</li>
       <li>Tehnica scrisă la un exercițiu se face doar pe ultima serie.</li>
       <li>La un superset alternezi exercițiile cu același număr, cu pauza din tabel.</li>
+      <li>Înainte de fiecare zi: 5 minute de cardio ușor și întinderi dinamice.</li>
       <li>Progresul: în fiecare săptămână adaugi o repetare sau puțină greutate, în intervalul scris.</li></ul></details>
-    ${b.days.map((d, i) => dayHtml(b, d, i)).join('')}</div>`;
+    <section class="sect plans"><h2 data-in>${b.days.length} zile</h2>${b.days.map((d, i) => dayHtml(b, d, i)).join('')}</section></div>`;
 }
 
 export function followSheet(arg: string): string {
@@ -103,9 +102,9 @@ export function followSheet(arg: string): string {
   if (!b) return '';
   const n = b.days.length;
   const days = state.profile?.weekdays.length === n ? state.profile.weekdays : bookWeekdays(b.days);
-  return `<div class="sheet-in"><h3>Programul ${b.n}: ${esc(splitName(b))}</h3><p class="hint">Alege cele ${n} zile de sală. Ziua 1 cade în prima dintre ele.${n === 6 ? ' Lasă o zi liberă.' : ''}</p>
+  return `<div class="sheet-in"><h2>Programul ${b.n}: ${esc(splitName(b))}</h2><p class="hint">Alege cele ${n} zile de sală. Ziua 1 cade în prima dintre ele.${n === 6 ? ' Lasă o zi liberă.' : ''}</p>
     <form data-form="follow" data-n="${b.n}"><div class="seg days">${DAY_SHORT.map((d, i) => `<label class="chip"><input type="checkbox" name="day" value="${i}" ${days.includes(i) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>
-      <button class="primary wide">Pornește programul</button></form>
+      <button class="primary wide">Urmează programul</button></form>
     <p class="hint">Pornește de luni, săptămâna aceasta. Jurnalul și greutățile rămân.</p><button class="ghost wide" data-close>Renunță</button></div>`;
 }
 

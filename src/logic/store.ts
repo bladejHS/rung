@@ -105,6 +105,10 @@ function parseBook(v: unknown): State['book'] {
   return n >= 1 && n <= 20 ? { n, weekdays: numList(v['weekdays']).filter((d) => d >= 0 && d <= 6) } : null;
 }
 
+/** Until 2026-12-23 the splits had Romanian names, and a saved change keeps the words it was written with. */
+const SPLITS: [string, string][] = [['tot corpul', 'Full Body'], ['sus / jos', 'Upper/Lower'], ['împins / tras / picioare', 'Push/Pull/Legs']];
+const inEnglish = (text: string) => SPLITS.reduce((t, [ro, en]) => t.replace(ro, en), text);
+
 /** An older save has no autopilot: a program it was already following was picked by the user, and stays. */
 function parseAuto(v: unknown, book: State['book']): Auto {
   const auto = freshAuto();
@@ -114,7 +118,7 @@ function parseAuto(v: unknown, book: State['book']): Auto {
   const list = Array.isArray(v['changes']) ? v['changes'].filter(isRecord) : [];
   const changes = list.flatMap((c): Change[] => {
     const kind = CHANGE_KINDS.find((k) => k === c['kind']);
-    return kind && str(c['id']) && str(c['date']) ? [{ id: str(c['id']), date: str(c['date']), kind, slot: str(c['slot']), text: str(c['text']), why: str(c['why']), before: str(c['before']), undone: c['undone'] === true }] : [];
+    return kind && str(c['id']) && str(c['date']) ? [{ id: str(c['id']), date: str(c['date']), kind, slot: str(c['slot']), text: kind === 'program' ? inEnglish(str(c['text'])) : str(c['text']), why: str(c['why']), before: str(c['before']), undone: c['undone'] === true }] : [];
   });
   return { ...auto, program: v['program'] !== false, block: str(v['block']), since: str(v['since']), changes };
 }

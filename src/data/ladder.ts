@@ -12,7 +12,7 @@ export interface Rung {
 
 export const RAILS: Rung[] = [
   {
-    id: 'sustain', n: 0, title: 'Sustenabilitate', line: 'Plăcut, sigur, în ritmul tău.', photo: 'stairs',
+    id: 'sustain', n: 0, title: 'Sustenabilitate', line: 'Plăcut, sigur, în ritmul tău.', photo: 'night',
     points: [
       'Un program bun e unul pe care îl poți ține ani de zile: alegi exerciții și intervale de repetări care îți plac, toate construiesc mușchi.',
       'Chiar și 30–60 de minute de forță pe săptămână scad cu 10–20% riscul de deces, de boli de inimă, cancer și diabet.',
@@ -25,7 +25,7 @@ export const RAILS: Rung[] = [
     app: 'Aplicația citește singură din jurnal forța în scădere și nopțile scurte. Când două semne apar deodată, descărcarea pornește fără să o ceri. O zi ratată se mută singură, iar după o durere bifată în Recuperare programul trece pe variantele care o menajează.',
   },
   {
-    id: 'mindset', n: 0, title: 'Mentalitate', line: 'Așteptări realiste, obiective de proces, obiceiuri.', photo: 'notebook',
+    id: 'mindset', n: 0, title: 'Mentalitate', line: 'Așteptări realiste, obiective de proces, obiceiuri.', photo: 'runner',
     points: [
       'Ritmul realist de câștig muscular la bărbați: 4,5–11 kg în primul an, 2–4,5 în al doilea, 1–3,5 în al treilea, apoi tot mai puțin.',
       'Compară-te cu tine cel neantrenat, nu cu alții.',
@@ -39,7 +39,7 @@ export const RAILS: Rung[] = [
 
 export const RUNGS: Rung[] = [
   {
-    id: 'technique', n: 1, title: 'Tehnică', line: 'Controlul coborârii, amplitudine completă.', photo: 'cable',
+    id: 'technique', n: 1, title: 'Tehnică', line: 'Controlul coborârii, amplitudine completă.', photo: 'balance',
     points: [
       'Coborârea controlată e la fel de importantă ca urcarea. Durate de 2–8 secunde pe repetare dau aceeași creștere; sub 2 secunde e prea repede.',
       'Amplitudinea corectă: întindere jos, contracție sus, aceeași la orice greutate.',
@@ -50,19 +50,19 @@ export const RUNGS: Rung[] = [
     app: 'Fiecare exercițiu din program are lista lui de verificare în Tehnică, plus indicația de concentrare acolo unde contează.',
   },
   {
-    id: 'selection', n: 2, title: 'Alegerea exercițiilor', line: 'Cele șase mișcări de bază, apoi izolarea.', photo: 'machine',
+    id: 'selection', n: 2, title: 'Alegerea exercițiilor', line: 'Cele șase mișcări de bază, apoi izolarea.', photo: 'rack',
     points: [
-      'Cele șase tipare: genuflexiune, balans din șold, împins orizontal, împins vertical, tras orizontal, tras vertical. Fiecare program are cel puțin unul din fiecare.',
+      'Cele șase tipare: Squat, Hip Hinge, Horizontal Push, Vertical Push, Horizontal Pull, Vertical Pull. Fiecare program are cel puțin unul din fiecare.',
       'Exercițiile compuse merg primele; izolarea umple golurile: umerii laterali și posteriori, bicepsul, tricepsul în întindere, femuralii, gambele, abdomenul.',
-      'Flexiile pentru femurali sunt aproape obligatorii; varianta șezând a crescut mai mult mușchiul decât cea culcat.',
-      'Tricepsul crește mai bine cu extensii deasupra capului.',
+      'Leg Curl e aproape obligatoriu pentru femurali; Seated Leg Curl a crescut mai mult mușchiul decât Lying Leg Curl.',
+      'Tricepsul crește mai bine cu Overhead Triceps Extension.',
       'Variație controlată: exerciții diferite de la o zi la alta, aceleași de la o săptămână la alta.',
       'Exercițiul optim: tensiune mare, se simte bine, e ușor de progresat. Evită ce doare și ce urăști.',
     ],
-    app: 'Generatorul alege din biblioteca aparatelor pe care le ai, ține cont de genunchi, de bara pe spate și de exercițiile pe care nu le vrei, și îți dă două înlocuitori pentru fiecare.',
+    app: 'Programul se potrivește cu aparatele pe care le ai, cu genunchii, cu bara pe spate și cu exercițiile pe care nu le vrei, iar fiecare exercițiu are două înlocuiri.',
   },
   {
-    id: 'effort', n: 3, title: 'Efort', line: 'RPE și repetările în rezervă.', photo: 'dumbbell',
+    id: 'effort', n: 3, title: 'Efort', line: 'RPE și repetările în rezervă.', photo: 'gloves',
     points: [
       'Majoritatea oamenilor se opresc prea devreme: alegând o greutate de 10 repetări, au reușit în medie 16.',
       'Creșterea vine din tensiunea mecanică. Zona eficientă: 0–3 repetări rămase în rezervă.',
@@ -73,7 +73,7 @@ export const RUNGS: Rung[] = [
     app: 'Fiecare exercițiu are RPE-ul pentru primele serii și pentru ultima. Notezi RPE-ul fiecărei serii, iar aplicația ajustează greutatea seriei următoare și a sesiunii următoare.',
   },
   {
-    id: 'overload', n: 4, title: 'Supraîncărcare progresivă', line: 'Dubla progresie, în fiecare săptămână.', photo: 'notebook',
+    id: 'overload', n: 4, title: 'Supraîncărcare progresivă', line: 'Dubla progresie, în fiecare săptămână.', photo: 'plate',
     points: [
       'Nouă căi: greutate, repetări, dubla progresie, serii în plus, tehnică mai bună, viteză, conexiunea minte–mușchi, pauze mai scurte, tehnici dincolo de eșec.',
       'Dubla progresie: adaugi repetări până la capătul de sus al intervalului, apoi urci greutatea și revii jos.',
@@ -83,7 +83,7 @@ export const RUNGS: Rung[] = [
     app: 'După fiecare antrenament, aplicația îți propune greutatea și repetările pentru data viitoare. Dacă ganterele s-au terminat, trece la repetări, coborâre lentă și pauză în întindere.',
   },
   {
-    id: 'volume', n: 5, title: 'Volum', line: 'Serii grele pe grupă, pe săptămână.', photo: 'machine',
+    id: 'volume', n: 5, title: 'Volum', line: 'Serii grele pe grupă, pe săptămână.', photo: 'barbell',
     points: [
       'Volumul se numără în serii grele: RPE 6 sau mai mult la exercițiile principale, 7 sau mai mult la celelalte. Încălzirea nu se pune.',
       'Primele 10 serii pe săptămână aduc cel mai mult; între 10 și 20 câștigul scade; peste 20 se aplatizează; peste 30 strică.',
@@ -95,18 +95,18 @@ export const RUNGS: Rung[] = [
     app: 'Program îți arată seriile pe fiecare grupă față de intervalul pentru nivelul tău. La un platou, aplicația verifică întâi prezența, recuperarea și efortul, apoi pune o serie în plus sau scoate una; punctele slabe primesc din start mai mult, de la intermediar.',
   },
   {
-    id: 'splits', n: 6, title: 'Împărțire și frecvență', line: 'Cum se așază săptămâna.', photo: 'stairs',
+    id: 'splits', n: 6, title: 'Împărțire și frecvență', line: 'Cum se așază săptămâna.', photo: 'lanes',
     points: [
-      'Sus/jos în 4 zile este recomandarea numărul unu.',
-      'Full body de 2 ori pentru începători sau oameni ocupați, de 3 ori pentru cei mai mulți începători.',
-      'Împins/tras/picioare se începe cu tras; 6 zile cu o zi liberă.',
-      'Hibrid: două zile sus/jos de forță și trei zile împins/tras/picioare.',
+      'Upper/Lower în 4 zile e recomandarea numărul unu.',
+      'Full Body de 2 ori pentru începători sau oameni ocupați, de 3 ori pentru cei mai mulți începători.',
+      'Push/Pull/Legs începe cu Pull; 6 zile cu o zi liberă.',
+      'Hibrid: două zile Upper/Lower de forță și trei zile Push/Pull/Legs.',
       'Frecvența contează puțin dacă volumul e același. Alegi ce poți ține.',
     ],
     app: 'Împărțirea vine din zilele tale și din nivel. Dacă lipsești o zi, săptămâna se rearanjează singură, cu o zi liberă între antrenamentele pentru aceiași mușchi. Dacă un bloc întreg iese sub 60%, următorul are o zi mai puțin.',
   },
   {
-    id: 'load', n: 7, title: 'Greutate și repetări', line: 'Intervale de lucru și %1RM.', photo: 'dumbbell',
+    id: 'load', n: 7, title: 'Greutate și repetări', line: 'Intervale de lucru și %1RM.', photo: 'plate',
     points: [
       'Orice interval între 5 și 30 de repetări construiește mușchi, dacă efortul e aproape de eșec.',
       'Pentru masă: 60–80% din serii la 6–15 repetări, 10–20% la 1–5, 10–20% la 15–30.',
@@ -117,28 +117,28 @@ export const RUNGS: Rung[] = [
     app: 'Intervalele vin din obiectivul tău, iar calculatorul de 1RM și tabelul cu procente sunt în Tehnică.',
   },
   {
-    id: 'rest', n: 8, title: 'Pauze', line: 'Cât stai între serii.', photo: 'rest',
+    id: 'rest', n: 8, title: 'Pauze', line: 'Cât stai între serii.', photo: 'ridge',
     points: [
       'Izolare: 1–2 minute. Compuse ușoare sau la aparat: 2–3. Compuse grele: 3–5.',
       'Sub un minut, greutatea și volumul scad.',
-      'Superseturile economisesc timp doar între mușchi diferiți: agonist–antagonist sau sus–jos, cu 30–60 de secunde între ele.',
+      'Superseturile economisesc timp doar între mușchi diferiți: agonist cu antagonist sau Upper cu Lower, cu 30–60 de secunde între ele.',
       'Nu pui în superset exerciții compuse grele.',
     ],
     app: 'Cronometrul de pauză pornește singur după fiecare serie, cu timpul potrivit exercițiului.',
   },
   {
-    id: 'advanced', n: 9, title: 'Tehnici avansate', line: 'Doar după ce te opresc cele simple.', photo: 'cable',
+    id: 'advanced', n: 9, title: 'Tehnici avansate', line: 'Doar după ce te opresc cele simple.', photo: 'handstand',
     points: [
-      'Repetările parțiale în întindere au cele mai bune dovezi: la final de serie, la flexii pentru femurali, tracțiuni la helcometru, biceps, umeri laterali.',
+      'Repetările parțiale în întindere au cele mai bune dovezi: la final de serie, la Leg Curl, Lat Pulldown, biceps și umeri laterali.',
       'Dropset: scazi 20–30% și mai faci 3–5 repetări; doar la izolare și aparate, pe ultima serie.',
       'Myo-reps: până la eșec, 3–4 secunde pauză, 4 repetări, repeți până nu mai ies 4.',
-      'Întinderea cu greutate 10–20 de secunde după ultima serie: la împins pentru piept, extensii pentru triceps, flexii ale gambei, gambe.',
+      'Întinderea cu greutate 10–20 de secunde după ultima serie: la Machine Chest Press, Overhead Triceps Extension, Leg Curl și gambe.',
       'Repetările trișate: doar avansați, doar ultimele, cu coborâre controlată.',
     ],
     app: 'Începătorii nu primesc tehnici. De la intermediar, ultima serie a unor exerciții de izolare primește tehnica potrivită.',
   },
   {
-    id: 'period', n: 10, title: 'Periodizare', line: 'Blocuri, descărcări, prioritate.', photo: 'stairs',
+    id: 'period', n: 10, title: 'Periodizare', line: 'Blocuri, descărcări, prioritate.', photo: 'turf',
     points: [
       'Un bloc: 4–8 săptămâni de construcție, apoi o săptămână de descărcare.',
       'Descărcarea: cu 30–50% mai puține serii, RPE cu 1–3 mai mic, greutăți cu 5–10% mai mici.',

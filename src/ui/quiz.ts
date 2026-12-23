@@ -6,8 +6,9 @@ import {
   blankProfile, CARDIO_NAMES, CARDIOS, defaultWeekdays, JOBS, PAINS, GOAL_NAMES, JOB_NAMES, PAIN_NAMES,
   type CardioKind, type Goal, type Job, type Level, type Pain, type Profile,
 } from '../logic/profile.ts';
-import { commit, DAY_SHORT, esc, go, library, parseNum, state, today } from './core.ts';
+import { commit, DAY_SHORT, esc, go, heroPhoto, library, parseNum, rungs, state, toast, today, words } from './core.ts';
 import { cloudRestoreHtml } from './cloud.ts';
+import { haptic, still } from './motion.ts';
 import { runPilot } from './pilot.ts';
 
 let step = 0;
@@ -35,27 +36,28 @@ const card = (name: string, value: string, title: string, text: string, on: bool
 function steps(): string[] {
   const d = p();
   return [
-    `<div class="q-intro"><span class="kicker">Chestionar · 2 minute</span><h2>Construim programul tău</h2>
-      <p>Răspunsurile tale aleg împărțirea săptămânii, exercițiile, seriile, repetările, efortul și pauzele, după cele zece trepte ale scării. Răspunsurile rămân pe telefon până legi tu aplicația de NUTRIX.</p>
-      <label class="field">Cum să-ți spunem? (opțional)<input name="name" value="${esc(d.name)}" autocomplete="off"></label>
-      <label class="field">De ce te antrenezi? (opțional)<input name="why" value="${esc(d.why)}" maxlength="140" autocomplete="off" placeholder="sănătate, încredere, un examen"></label>${cloudRestoreHtml()}</div>`,
-    `<h2>Corpul tău</h2>
+    `${heroPhoto('runner')}<div class="q-intro"><h2 aria-label="Construim programul tău">${words('Construim programul tău')}</h2>
+      <p>Zece întrebări, două minute. Din răspunsuri ies zilele, exercițiile, seriile, efortul și pauzele, după cele zece trepte ale scării.</p>
+      <p class="hint">Răspunsurile rămân pe telefon până legi tu aplicația de NUTRIX.</p>${cloudRestoreHtml()}</div>`,
+    `<h2>Despre tine</h2>
+      <label class="field">Cum să-ți spunem? Opțional<input name="name" value="${esc(d.name)}" autocomplete="off"></label>
+      <label class="field">De ce te antrenezi? Opțional<input name="why" value="${esc(d.why)}" maxlength="140" autocomplete="off" placeholder="sănătate, încredere, un examen"></label>
       <div class="grid2"><label class="field">Greutate, kg<input name="weightKg" type="text" inputmode="decimal" value="${d.weightKg}"></label>
-      <label class="field">Ore de somn, de obicei<input name="sleepH" type="text" inputmode="decimal" value="${d.sleepH}"></label></div>
-      <p class="hint">Greutatea contează la tracțiuni, la flotări la paralele și la aparatul asistat: acolo ridici și corpul. Somnul spune cât volum poți recupera.</p>`,
+      <label class="field">Ore de somn<input name="sleepH" type="text" inputmode="decimal" value="${d.sleepH}"></label></div>
+      <p class="hint">Greutatea contează la Pull-Up, Dip și la aparatul asistat: acolo ridici și corpul. Somnul spune cât volum poți recupera.</p>`,
     `<h2>Cât de repede mai crești în forță?</h2><p class="hint">Cartea definește nivelul după ritmul progresului, nu după ani.</p>
       ${LEVELS.map(([v, t, x]) => card('level', v, t, x, d.level === v)).join('')}`,
     `<h2>Ce urmărești acum?</h2>${GOALS.map(([v, x]) => card('goal', v, GOAL_NAMES[v], x, d.goal === v)).join('')}`,
     `<h2>Săptămâna ta</h2><span class="label">Câte zile de sală?</span><div class="seg">${[2, 3, 4, 5, 6].map((n) => chip('days', String(n), String(n), d.days === n, 'radio')).join('')}</div>
-      <span class="label">În ce zile? <small>(alegi exact câte zile ai ales mai sus; altfel le punem noi)</small></span>
+      <span class="label">În ce zile? Dacă alegi alt număr decât mai sus, le punem noi.</span>
       <div class="seg days">${DAY_SHORT.map((x, i) => chip('weekdays', String(i), x, d.weekdays.includes(i))).join('')}</div>
       <span class="label">Cât durează o sesiune?</span><div class="seg">${[45, 60, 75, 90].map((n) => chip('minutes', String(n), `${n} min`, d.minutes === n, 'radio')).join('')}</div>
       <p class="hint">La 45 de minute, volumul se înjumătățește: varianta eficientă în timp a cărții.</p>`,
     `<h2>Ce ai la dispoziție?</h2><div class="chips">${EQUIP.map(([v, l]) => chip('equipment', v, l, d.equipment.includes(v))).join('')}</div>
       <label class="field">Cea mai grea ganteră, kg<input name="dbMax" type="number" inputmode="numeric" min="2" max="80" value="${d.dbMax}"></label>`,
     `<h2>Limitări</h2>
-      <label class="toggle"><input type="checkbox" name="kneeSensitive" ${chk(d.kneeSensitive)}><span><b>Genunchi sensibili</b><small>Fără sărituri, fandări și genuflexiuni bulgărești.</small></span></label>
-      <label class="toggle"><input type="checkbox" name="noAxial" ${chk(d.noAxial)}><span><b>Fără bară pe spate</b><small>Fără genuflexiuni cu bara, hack squat sau good morning.</small></span></label>
+      <label class="toggle"><input type="checkbox" name="kneeSensitive" ${chk(d.kneeSensitive)}><span><b>Genunchi sensibili</b><small>Fără sărituri, Lunge și Bulgarian Split Squat.</small></span></label>
+      <label class="toggle"><input type="checkbox" name="noAxial" ${chk(d.noAxial)}><span><b>Fără bară pe spate</b><small>Fără Barbell Squat, Hack Squat sau Good Morning.</small></span></label>
       <span class="label">Te doare ceva?</span><div class="chips">${PAINS.map((k) => chip('pain', k, PAIN_NAMES[k], d.pain.includes(k))).join('')}</div>
       <span class="label">Exerciții pe care nu le vrei</span><div class="chips">${AVOID_IDS.map((id) => chip('avoid', id, EXERCISES.find((e) => e.id === id)?.name ?? id, d.avoid.includes(id))).join('')}</div>`,
     `<h2>Puncte slabe</h2><p class="hint">Cel mult două. Vin primele între exercițiile de izolare și, de la intermediar, primesc cu 20–30% mai mult volum.</p>
@@ -64,17 +66,19 @@ function steps(): string[] {
       <div class="chips">${CARDIOS.map((k) => chip('cardio', k, CARDIO_NAMES[k], d.cardio.includes(k))).join('')}</div>
       <span class="label">Cum arată o zi obișnuită?</span>${JOBS.map((k) => card('job', k, JOB_NAMES[k], '', d.job === k)).join('')}
       <p class="hint">Cardio-ul se așază singur pe zile: mai mult la birou, mai puțin dacă ești deja pe picioare.</p>`,
-    `<div class="q-intro"><span class="kicker">Gata</span><h2>Construim scara</h2><p>${library.pack ? 'Aleg din cele 20 de programe ale cărții pe cel care se potrivește răspunsurilor tale' : 'Construiesc programul din răspunsurile tale'}, îl așez pe zile și de aici îl conduc singur. Poți reface chestionarul oricând din Setări; jurnalul rămâne.</p>
+    `${heroPhoto('turf')}<div class="q-intro"><h2>Gata de urcat</h2><p>${library.pack ? 'Aleg din cele 20 de programe ale cărții pe cel care se potrivește răspunsurilor tale' : 'Construiesc programul din răspunsurile tale'}, îl așez pe zile și de aici îl conduc singur. Poți reface chestionarul oricând din Setări; jurnalul rămâne.</p>
       <button type="submit" class="primary wide">Construiește programul</button></div>`,
   ];
 }
 
+const navHtml = (total: number) => `${step > 0 ? '<button type="button" class="ghost" data-q="back">Înapoi</button>' : ''}${step < total - 1 ? `<button type="button" class="primary" data-q="next">${step ? 'Continuă' : 'Începe'}</button>` : ''}`;
+
 export function quizHtml(): string {
   const list = steps();
   const total = list.length;
-  return `<div class="quiz"><div class="q-top"><span>${step + 1} / ${total}</span><div class="q-bar"><i style="width:${((step + 1) / total) * 100}%"></i></div></div>
-    <form id="quiz" novalidate><div class="q-track" style="--step:${step}">${list.map((html, i) => `<section class="q-step ${i === step ? 'on' : ''}" aria-hidden="${i !== step}">${html}</section>`).join('')}</div>
-    <div class="q-nav">${step > 0 ? '<button type="button" class="ghost" data-q="back">Înapoi</button>' : '<span></span>'}${step < total - 1 ? '<button type="button" class="primary" data-q="next">Continuă</button>' : ''}</div></form></div>`;
+  return `<div class="quiz"><div class="q-top">${rungs(total, step + 1)}<span>${step + 1} din ${total}</span></div>
+    <form id="quiz" novalidate><div class="q-track" style="--step:${step}">${list.map((html, i) => `<section class="q-step ${i === 0 || i === total - 1 ? 'cover' : ''} ${i === step ? 'on' : ''}" ${i === step ? '' : 'inert'}>${html}</section>`).join('')}</div>
+    <div class="q-nav">${navHtml(total)}</div></form></div>`;
 }
 
 const isLevel = (v: unknown): v is Level => v === 'beginner' || v === 'intermediate' || v === 'advanced';
@@ -119,30 +123,36 @@ function moveTo(form: HTMLFormElement, next: number): void {
   const list = form.querySelectorAll<HTMLElement>('.q-step');
   step = Math.max(0, Math.min(list.length - 1, next));
   track?.style.setProperty('--step', String(step));
-  list.forEach((el, i) => { el.classList.toggle('on', i === step); el.setAttribute('aria-hidden', String(i !== step)); });
-  const top = document.querySelector<HTMLElement>('.q-top span');
-  if (top) top.textContent = `${step + 1} / ${list.length}`;
-  const bar = document.querySelector<HTMLElement>('.q-bar i');
-  if (bar) bar.style.width = `${((step + 1) / list.length) * 100}%`;
-  const nav = form.querySelector<HTMLElement>('.q-nav');
-  if (nav) nav.innerHTML = `${step > 0 ? '<button type="button" class="ghost" data-q="back">Înapoi</button>' : '<span></span>'}${step < list.length - 1 ? '<button type="button" class="primary" data-q="next">Continuă</button>' : ''}`;
-  scrollTo({ top: 0 });
+  list.forEach((el, i) => { el.classList.toggle('on', i === step); el.inert = i !== step; });
+  // what the last step complained about is behind now
+  document.getElementById('toast')?.classList.remove('on');
+  const top = document.querySelector<HTMLElement>('.q-top span'), nav = form.querySelector<HTMLElement>('.q-nav');
+  if (top) top.textContent = `${step + 1} din ${list.length}`;
+  document.querySelectorAll('.q-top .rungs b').forEach((b, i) => b.classList.toggle('on', i <= step));
+  if (nav) nav.innerHTML = navHtml(list.length);
+  haptic();
 }
 
-export function quizBind(onToast: (t: string) => void): void {
+export function quizBind(): void {
   const form = document.querySelector<HTMLFormElement>('#quiz');
   if (!form) return;
   const next = () => {
     const bad = check(form);
-    if (bad) { onToast(bad); return; }
+    if (bad) { toast(bad); return; }
     moveTo(form, step + 1);
   };
   form.addEventListener('click', (ev) => {
     const t = ev.target;
-    if (!(t instanceof HTMLElement)) return;
+    if (!(t instanceof Element)) return;
     const q = t.closest<HTMLElement>('[data-q]')?.dataset['q'];
     if (q === 'back') moveTo(form, step - 1);
     if (q === 'next') next();
+  });
+  form.addEventListener('change', (ev) => {
+    const t = ev.target;
+    if (!(t instanceof HTMLInputElement) || t.name !== 'weak' || form.querySelectorAll('input[name="weak"]:checked').length <= 2) return;
+    t.checked = false;
+    toast('Cel mult două puncte slabe: scoate întâi unul.');
   });
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
@@ -156,7 +166,7 @@ export function quizBind(onToast: (t: string) => void): void {
     commit();
     runPilot();
     document.body.classList.add('building');
-    window.setTimeout(() => { document.body.classList.remove('building'); go('home'); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 50 : 1900);
+    window.setTimeout(() => { haptic('success'); go('home'); }, still() ? 50 : 2600);
   });
 }
 

@@ -44,32 +44,32 @@ const TRAPS = ['db_shrug'];
 const s = (role: Role, options: string[], sets: number, pair?: string): Slot => (pair ? { role, options, sets, pair } : { role, options, sets });
 
 const T: Record<string, Template> = {
-  FB_A: { id: 'FB_A', name: 'Full body A', focus: 'Genuflexiune și împins orizontal', photo: 'hero', slots: [s('primary', SQUAT_A, 3), s('primary', HPUSH_A, 3), s('secondary', HPULL_B, 3), s('isolation', LEGCURL, 2), s('isolation', SIDE_A, 2), s('isolation', BI_A, 2)] },
-  FB_B: { id: 'FB_B', name: 'Full body B', focus: 'Balans din șold și tras vertical', photo: 'dumbbell', slots: [s('primary', HINGE_A, 3), s('secondary', VPULL_A, 3), s('secondary', HPUSH_B, 3), s('isolation', LEGEXT, 2), s('isolation', TRI_OH, 2), s('isolation', ABS_U, 2)] },
-  FB_C: { id: 'FB_C', name: 'Full body C', focus: 'Variații și fesieri', photo: 'machine', slots: [s('secondary', SQUAT_B, 3), s('secondary', VPUSH, 3), s('secondary', HPULL_A, 3), s('secondary', GLUTE, 2), s('isolation', REAR, 2), s('isolation', CALF_A, 3), s('isolation', TRI, 2)] },
-  FB2_A: { id: 'FB2_A', name: 'Full body A', focus: 'Genuflexiune, împins, tras', photo: 'hero', slots: [s('primary', SQUAT_A, 3), s('primary', HPUSH_A, 3), s('secondary', HPULL_B, 3), s('secondary', VPUSH, 2), s('isolation', LEGCURL, 2), s('isolation', SIDE_A, 2), s('isolation', BI_A, 2), s('isolation', CALF_A, 2)] },
-  FB2_B: { id: 'FB2_B', name: 'Full body B', focus: 'Balans, tras vertical, înclinat', photo: 'dumbbell', slots: [s('primary', HINGE_A, 3), s('secondary', VPULL_A, 3), s('secondary', HPUSH_B, 3), s('secondary', SQUAT_B, 2), s('isolation', REAR, 2), s('isolation', TRI_OH, 2), s('isolation', ABS_U, 2)] },
-  UP1: { id: 'UP1', name: 'Sus 1', focus: 'Piept și spate', photo: 'cable', slots: [s('primary', HPUSH_A, 3), s('secondary', HPULL_A, 3), s('isolation', SIDE_A, 2), s('secondary', VPULL_B, 3), s('isolation', CHEST_ISO, 2), s('isolation', BI_A, 2, 'arms'), s('isolation', TRI, 2, 'arms')] },
-  LO1: { id: 'LO1', name: 'Jos 1', focus: 'Balans din șold', photo: 'dumbbell', slots: [s('primary', HINGE_A, 3), s('secondary', SQUAT_B, 3), s('isolation', LEGCURL, 3), s('isolation', CALF_A, 3), s('isolation', ABS_U, 3)] },
-  UP2: { id: 'UP2', name: 'Sus 2', focus: 'Tras vertical și umeri', photo: 'machine', slots: [s('primary', VPULL_A, 3), s('secondary', VPUSH, 3), s('secondary', HPULL_B, 3), s('secondary', HPUSH_B, 3), s('isolation', SIDE_B, 2), s('isolation', REAR, 2), s('isolation', TRI_OH, 2, 'arms'), s('isolation', BI_B, 2, 'arms')] },
-  LO2: { id: 'LO2', name: 'Jos 2', focus: 'Genuflexiune și cvadricepși', photo: 'hero', slots: [s('primary', SQUAT_A, 3), s('secondary', HINGE_B, 3), s('isolation', LEGEXT, 2), s('isolation', LEGCURL, 2), s('isolation', CALF_B, 3), s('isolation', ABS_L, 3)] },
-  PUSH1: { id: 'PUSH1', name: 'Împins 1', focus: 'Piept', photo: 'cable', slots: [s('primary', HPUSH_A, 3), s('secondary', VPUSH, 3), s('isolation', CHEST_ISO, 2), s('isolation', SIDE_A, 3), s('isolation', TRI_OH, 3)] },
-  PULL1: { id: 'PULL1', name: 'Tras 1', focus: 'Dorsali', photo: 'machine', slots: [s('primary', VPULL_A, 3), s('secondary', HPULL_B, 3), s('isolation', LAT_ISO, 2), s('isolation', REAR, 2), s('isolation', BI_A, 3)] },
-  LEGS1: { id: 'LEGS1', name: 'Picioare 1', focus: 'Cvadricepși', photo: 'hero', slots: [s('primary', SQUAT_A, 3), s('secondary', HINGE_B, 3), s('isolation', LEGEXT, 3), s('isolation', LEGCURL, 2), s('isolation', CALF_A, 3), s('isolation', ABS_U, 2)] },
-  PUSH2: { id: 'PUSH2', name: 'Împins 2', focus: 'Umeri', photo: 'cable', slots: [s('primary', VPUSH, 3), s('secondary', HPUSH_B, 3), s('isolation', SIDE_B, 3), s('isolation', CHEST_ISO, 2), s('isolation', TRI, 3)] },
-  PULL2: { id: 'PULL2', name: 'Tras 2', focus: 'Mijlocul spatelui', photo: 'machine', slots: [s('primary', HPULL_A, 3), s('secondary', VPULL_B, 3), s('isolation', REAR, 3), s('isolation', TRAPS, 2), s('isolation', BI_B, 2), s('isolation', HAMMER, 2)] },
-  LEGS2: { id: 'LEGS2', name: 'Picioare 2', focus: 'Fesieri și femurali', photo: 'dumbbell', slots: [s('primary', HINGE_A, 3), s('secondary', SQUAT_B, 3), s('secondary', GLUTE, 2), s('isolation', LEGCURL, 3), s('isolation', CALF_B, 3), s('isolation', ABS_L, 2)] },
+  FB_A: { id: 'FB_A', name: 'Full Body 1', focus: 'Cvadricepși și piept', photo: 'boxer', slots: [s('primary', SQUAT_A, 3), s('primary', HPUSH_A, 3), s('secondary', HPULL_B, 3), s('isolation', LEGCURL, 2), s('isolation', SIDE_A, 2), s('isolation', BI_A, 2)] },
+  FB_B: { id: 'FB_B', name: 'Full Body 2', focus: 'Fesieri, femurali și spate', photo: 'road', slots: [s('primary', HINGE_A, 3), s('secondary', VPULL_A, 3), s('secondary', HPUSH_B, 3), s('isolation', LEGEXT, 2), s('isolation', TRI_OH, 2), s('isolation', ABS_U, 2)] },
+  FB_C: { id: 'FB_C', name: 'Full Body 3', focus: 'Umeri, spate și fesieri', photo: 'handstand', slots: [s('secondary', SQUAT_B, 3), s('secondary', VPUSH, 3), s('secondary', HPULL_A, 3), s('secondary', GLUTE, 2), s('isolation', REAR, 2), s('isolation', CALF_A, 3), s('isolation', TRI, 2)] },
+  FB2_A: { id: 'FB2_A', name: 'Full Body 1', focus: 'Cvadricepși, piept și spate', photo: 'boxer', slots: [s('primary', SQUAT_A, 3), s('primary', HPUSH_A, 3), s('secondary', HPULL_B, 3), s('secondary', VPUSH, 2), s('isolation', LEGCURL, 2), s('isolation', SIDE_A, 2), s('isolation', BI_A, 2), s('isolation', CALF_A, 2)] },
+  FB2_B: { id: 'FB2_B', name: 'Full Body 2', focus: 'Fesieri, spate și piept', photo: 'road', slots: [s('primary', HINGE_A, 3), s('secondary', VPULL_A, 3), s('secondary', HPUSH_B, 3), s('secondary', SQUAT_B, 2), s('isolation', REAR, 2), s('isolation', TRI_OH, 2), s('isolation', ABS_U, 2)] },
+  UP1: { id: 'UP1', name: 'Upper 1', focus: 'Piept și spate', photo: 'barbell', slots: [s('primary', HPUSH_A, 3), s('secondary', HPULL_A, 3), s('isolation', SIDE_A, 2), s('secondary', VPULL_B, 3), s('isolation', CHEST_ISO, 2), s('isolation', BI_A, 2, 'arms'), s('isolation', TRI, 2, 'arms')] },
+  LO1: { id: 'LO1', name: 'Lower 1', focus: 'Fesieri și femurali', photo: 'road', slots: [s('primary', HINGE_A, 3), s('secondary', SQUAT_B, 3), s('isolation', LEGCURL, 3), s('isolation', CALF_A, 3), s('isolation', ABS_U, 3)] },
+  UP2: { id: 'UP2', name: 'Upper 2', focus: 'Spate și umeri', photo: 'handstand', slots: [s('primary', VPULL_A, 3), s('secondary', VPUSH, 3), s('secondary', HPULL_B, 3), s('secondary', HPUSH_B, 3), s('isolation', SIDE_B, 2), s('isolation', REAR, 2), s('isolation', TRI_OH, 2, 'arms'), s('isolation', BI_B, 2, 'arms')] },
+  LO2: { id: 'LO2', name: 'Lower 2', focus: 'Cvadricepși', photo: 'turf', slots: [s('primary', SQUAT_A, 3), s('secondary', HINGE_B, 3), s('isolation', LEGEXT, 2), s('isolation', LEGCURL, 2), s('isolation', CALF_B, 3), s('isolation', ABS_L, 3)] },
+  PUSH1: { id: 'PUSH1', name: 'Push 1', focus: 'Piept', photo: 'handstand', slots: [s('primary', HPUSH_A, 3), s('secondary', VPUSH, 3), s('isolation', CHEST_ISO, 2), s('isolation', SIDE_A, 3), s('isolation', TRI_OH, 3)] },
+  PULL1: { id: 'PULL1', name: 'Pull 1', focus: 'Dorsali', photo: 'plate', slots: [s('primary', VPULL_A, 3), s('secondary', HPULL_B, 3), s('isolation', LAT_ISO, 2), s('isolation', REAR, 2), s('isolation', BI_A, 3)] },
+  LEGS1: { id: 'LEGS1', name: 'Legs 1', focus: 'Cvadricepși', photo: 'road', slots: [s('primary', SQUAT_A, 3), s('secondary', HINGE_B, 3), s('isolation', LEGEXT, 3), s('isolation', LEGCURL, 2), s('isolation', CALF_A, 3), s('isolation', ABS_U, 2)] },
+  PUSH2: { id: 'PUSH2', name: 'Push 2', focus: 'Umeri', photo: 'gloves', slots: [s('primary', VPUSH, 3), s('secondary', HPUSH_B, 3), s('isolation', SIDE_B, 3), s('isolation', CHEST_ISO, 2), s('isolation', TRI, 3)] },
+  PULL2: { id: 'PULL2', name: 'Pull 2', focus: 'Mijlocul spatelui', photo: 'barbell', slots: [s('primary', HPULL_A, 3), s('secondary', VPULL_B, 3), s('isolation', REAR, 3), s('isolation', TRAPS, 2), s('isolation', BI_B, 2), s('isolation', HAMMER, 2)] },
+  LEGS2: { id: 'LEGS2', name: 'Legs 2', focus: 'Fesieri și femurali', photo: 'turf', slots: [s('primary', HINGE_A, 3), s('secondary', SQUAT_B, 3), s('secondary', GLUTE, 2), s('isolation', LEGCURL, 3), s('isolation', CALF_B, 3), s('isolation', ABS_L, 2)] },
 };
 
 export interface SplitInfo { key: string; name: string; why: string; templates: string[] }
 
 /** Rung 6 and the program list of chapter 15. Pull goes first in push/pull/legs, as the book runs it. */
 export function pickSplit(days: number, level: Level): SplitInfo {
-  if (days <= 2) return { key: 'FB2', name: 'Full body, de 2 ori', why: 'Două zile acoperă tot corpul de două ori pe săptămână: varianta pentru începători și oameni ocupați.', templates: ['FB2_A', 'FB2_B'] };
-  if (days === 3) return { key: 'FB3', name: 'Full body, de 3 ori', why: 'De trei ori full body: alegerea pentru cei mai mulți începători și o variantă solidă la orice nivel.', templates: ['FB_A', 'FB_B', 'FB_C'] };
-  if (days === 4) return { key: 'UL4', name: 'Sus / jos, 4 zile', why: 'Sus/jos în patru zile este recomandarea principală a cărții: fiecare grupă de două ori, volum bine împărțit.', templates: ['UP1', 'LO1', 'UP2', 'LO2'] };
-  if (days === 5) return { key: 'ULPPL', name: 'Sus / jos + împins / tras / picioare', why: 'Hibridul de cinci zile: două zile sus/jos și trei zile împins/tras/picioare.', templates: ['UP1', 'LO1', 'PUSH1', 'PULL1', 'LEGS1'] };
-  return { key: 'PPL6', name: 'Tras / împins / picioare, 6 zile', why: level === 'beginner' ? 'Șase zile funcționează și la început, cu volum mic pe fiecare zi; ordinea pornește cu tras.' : 'Șase zile împins/tras/picioare, cu o zi liberă; ordinea pornește cu tras.', templates: ['PULL1', 'PUSH1', 'LEGS1', 'PULL2', 'PUSH2', 'LEGS2'] };
+  if (days <= 2) return { key: 'FB2', name: 'Full Body, 2 zile', why: 'Două zile acoperă tot corpul de două ori pe săptămână: varianta pentru începători și oameni ocupați.', templates: ['FB2_A', 'FB2_B'] };
+  if (days === 3) return { key: 'FB3', name: 'Full Body, 3 zile', why: 'Tot corpul de trei ori pe săptămână: alegerea pentru cei mai mulți începători și o variantă solidă la orice nivel.', templates: ['FB_A', 'FB_B', 'FB_C'] };
+  if (days === 4) return { key: 'UL4', name: 'Upper/Lower, 4 zile', why: 'Upper/Lower în patru zile e recomandarea principală a cărții: fiecare grupă de două ori, volum bine împărțit.', templates: ['UP1', 'LO1', 'UP2', 'LO2'] };
+  if (days === 5) return { key: 'ULPPL', name: 'Upper/Lower + Push/Pull/Legs, 5 zile', why: 'Hibridul de cinci zile: două zile Upper/Lower și trei zile Push/Pull/Legs.', templates: ['UP1', 'LO1', 'PUSH1', 'PULL1', 'LEGS1'] };
+  return { key: 'PPL6', name: 'Pull/Push/Legs, 6 zile', why: level === 'beginner' ? 'Șase zile funcționează și la început, cu volum mic pe fiecare zi; ordinea pornește cu Pull.' : 'Șase zile Push/Pull/Legs, cu o zi liberă; ordinea pornește cu Pull.', templates: ['PULL1', 'PUSH1', 'LEGS1', 'PULL2', 'PUSH2', 'LEGS2'] };
 }
 
 /** Table 8.1: hard sets a week, by level. Arms count isolation only. */
@@ -140,7 +140,6 @@ export interface Prescription {
 
 /** A row of a book program as printed, next to the numbers the app works with. */
 export interface BookLine {
-  en: string;
   warmups: string;
   reps: string;
   early: string;
@@ -359,8 +358,8 @@ export function generate(p: Profile, swaps: Record<string, string> = {}): Progra
   const notes: string[] = [];
   if (p.minutes <= SHORT_MINUTES) notes.push('Program scurt: volumul este jumătate din tabel, cum recomandă cartea pentru antrenamentele eficiente în timp.');
   if (p.weak.length) notes.push(p.level === 'beginner' ? 'Punctele slabe vin primele între exercițiile de izolare; volumul rămâne cel de începător.' : 'Punctele slabe primesc cu 20–30% mai mult volum și vin primele între exercițiile de izolare.');
-  if (p.noAxial) notes.push('Fără bară pe spate: genuflexiunea e înlocuită cu presa, hack squat-ul și variantele cu gantere.');
-  if (p.kneeSensitive) notes.push('Genunchi sensibili: fără sărituri, fandări sau genuflexiuni bulgărești; extensiile la aparat rămân, sunt sigure.');
+  if (p.noAxial) notes.push('Fără bară pe spate: în loc de Back Squat ai Leg Press și variante cu gantere.');
+  if (p.kneeSensitive) notes.push('Genunchi sensibili: fără sărituri, Lunge sau Bulgarian Split Squat; Leg Extension rămâne, e sigur.');
   if (p.equipment.includes('db') && p.dbMax < 40) notes.push(`Ganterele merg până la ${p.dbMax} kg: când le depășești, progresul trece pe repetări, coborâre lentă și pauză în întindere.`);
   return { split, sessions, blockWeeks: blockLength(p.level), volume, notes };
 }
@@ -397,8 +396,6 @@ export function forWeek(x: PlannedExercise, w: WeekPlan, blockWeeks: number): Pl
   if (w.week === blockWeeks - 1 && x.role === 'isolation') return { ...x, lastRpe: 10 };
   return x;
 }
-
-export const ROLE_NAMES: Record<Role, string> = { primary: 'Principal', secondary: 'Secundar', isolation: 'Izolare' };
 
 export const TECHNIQUE_NAMES: Record<Technique, { name: string; how: string }> = {
   lengthened: { name: 'Parțiale în întindere', how: 'După ultima repetare completă, mai faci repetări pe jumătatea de jos, în întindere, până nu mai merg.' },

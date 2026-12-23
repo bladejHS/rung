@@ -5,7 +5,7 @@ import { isRecord, lastWeighIn, linkCode, newCode, normalizeCode, pull, push, se
 import { buildFeed, type Feed } from '../logic/feed.ts';
 import { weekOf, type WeekPlan } from '../logic/generator.ts';
 import { parseState, type State } from '../logic/store.ts';
-import { commit, currentWeek, esc, go, onChange, render, route, situation, state, toast, today, weekPlan } from './core.ts';
+import { CHEVRON, commit, currentWeek, esc, go, onChange, render, route, situation, state, toast, today, weekPlan } from './core.ts';
 import { pilot } from './pilot.ts';
 
 interface Copy { state: State; at: number }
@@ -113,21 +113,21 @@ const codeForm = () => '<div class="inline"><input id="linkIn" autocomplete="off
 export function cloudHtml(): string {
   if (ui.found) {
     const n = (s: State) => Object.values(s.logs).filter((l) => l.done).length;
-    return `<section class="card rise"><h2>Ce date păstrezi?</h2><p>Antrenamente făcute: ${n(ui.found.state)} în cloud (copia din ${esc(when(ui.found.at))}), ${n(state)} pe telefon. Cele pe care nu le alegi se pierd.</p>
+    return `<section class="plate" data-in data-key="cloud"><h2>Ce date păstrezi?</h2><p>Antrenamente făcute: ${n(ui.found.state)} în cloud (copia din ${esc(when(ui.found.at))}), ${n(state)} pe telefon. Cele pe care nu le alegi se pierd.</p>
       <div class="btns"><button class="primary" data-cloud="remote">Datele din cloud</button><button class="ghost" data-cloud="local">Datele de pe telefon</button><button class="ghost" data-cloud="cancel">Renunț</button></div></section>`;
   }
   const code = linkCode(), info = syncInfo(), err = ui.err ? `<p class="warn">${esc(ui.err)}</p>` : '';
-  if (!code) return `<section class="card rise"><h2>Legătura cu NUTRIX</h2><p class="hint">Aplicațiile rămân separate. Legate, NUTRIX vede ce antrenamente ai și ce ai făcut și îți potrivește mâncarea, iar ultima cântărire din NUTRIX ajunge singură aici. Jurnalul, somnul și răspunsurile tale se salvează și în cloud, sub un cod pe care îl ai doar tu.</p>
+  if (!code) return `<section class="sect" data-in data-key="cloud"><h2>Legătura cu NUTRIX</h2><p class="hint">Aplicațiile rămân separate. Legate, NUTRIX vede ce antrenamente ai și ce ai făcut și îți potrivește mâncarea, iar ultima cântărire din NUTRIX ajunge singură aici. Jurnalul, somnul și răspunsurile tale se salvează și în cloud, sub un cod pe care îl ai doar tu.</p>
     <div class="btns"><button class="primary" data-cloud="make">Fă codul și copiază-l</button>${ui.other ? '' : '<button class="ghost" data-cloud="other">Am deja un cod RUNG</button>'}</div>${ui.other ? codeForm() : ''}${err}</section>`;
-  return `<section class="card rise"><h2>Legătura cu NUTRIX</h2>
-    <div class="line kg"><span>Cod</span><b>${esc(code)}</b></div>
-    <div class="line"><span>Ultima salvare în cloud</span><b>${info.at ? esc(when(info.at)) : 'încă nu'}</b></div>
+  return `<section class="sect" data-in data-key="cloud"><h2>Legătura cu NUTRIX</h2>
+    <div class="item"><span class="txt">Cod</span><span class="end code"><b>${esc(code)}</b></span></div>
+    <div class="item"><span class="txt">Ultima salvare în cloud</span><span class="end"><b>${info.at ? esc(when(info.at)) : 'Încă nu'}</b></span></div>
     <p class="hint">Îl lipești o singură dată în NUTRIX: Setări, Planul meu, Legătura cu antrenamentele. Tot el îți aduce datele înapoi dacă reinstalezi RUNG, deci păstrează-l și nu-l da nimănui.</p>${err}
     <div class="btns"><button class="primary" data-cloud="copy">Copiază codul</button><button class="ghost" data-cloud="sync">Actualizează acum</button><button class="ghost" data-cloud="off">Dezleagă</button></div></section>`;
 }
 
 /** On the questionnaire's first step: the way back after a reinstall. */
-export const cloudRestoreHtml = (): string => (state.profile || linkCode() ? '' : `<details><summary class="hint">Ai mai folosit RUNG? Adu datele cu codul tău</summary>${codeForm()}</details>`);
+export const cloudRestoreHtml = (): string => (state.profile || linkCode() ? '' : `<details class="fold"><summary><b>Ai mai folosit RUNG? Adu datele</b>${CHEVRON}</summary>${codeForm()}</details>`);
 
 function copy(code: string, ok: string): void {
   const no = () => toast('Nu am putut copia. Ține apăsat pe cod și copiază-l.');
