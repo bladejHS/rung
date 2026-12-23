@@ -1,5 +1,5 @@
-/* What the app keeps on the phone: the answers, the log, what the autopilot decided. One key in localStorage; nothing
-   leaves the device. Parsing guards every field, so a damaged or foreign file cannot break the app. */
+/* What the app keeps on the phone: the answers, the log, what the autopilot decided. One key in localStorage; a copy
+   leaves the device only after the user links NUTRIX (ui/cloud.ts). Parsing guards every field, so a damaged or foreign file cannot break the app. */
 import { CHANGE_KINDS, freshAuto, type Auto, type Change } from './autopilot.ts';
 import type { SetLog } from './progress.ts';
 import { blankProfile, type Profile } from './profile.ts';

@@ -86,7 +86,17 @@ export function cardioWeek(): CardioDay[] {
   return planCardio(s.profile, training, mondayOf(s.today), s.today, state.cardio, s.week, signsNow(s).length > 0);
 }
 
-export function commit(): void { save(state); }
+let saved = JSON.stringify(state);
+let changed: (own: boolean) => void = () => {};
+/** Told after a save that really changed something, and whether the app did it by itself. */
+export const onChange = (f: (own: boolean) => void) => { changed = f; };
+export function commit(own = false): void {
+  save(state);
+  const now = JSON.stringify(state);
+  if (now === saved) return;
+  saved = now;
+  changed(own);
+}
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c));
 export const n1 = (v: number) => v.toLocaleString('ro-RO', { maximumFractionDigits: 1 });

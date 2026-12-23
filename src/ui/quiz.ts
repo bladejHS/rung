@@ -7,6 +7,7 @@ import {
   type CardioKind, type Goal, type Job, type Level, type Pain, type Profile,
 } from '../logic/profile.ts';
 import { commit, DAY_SHORT, esc, go, library, parseNum, state, today } from './core.ts';
+import { cloudRestoreHtml } from './cloud.ts';
 import { runPilot } from './pilot.ts';
 
 let step = 0;
@@ -35,9 +36,9 @@ function steps(): string[] {
   const d = p();
   return [
     `<div class="q-intro"><span class="kicker">Chestionar · 2 minute</span><h2>Construim programul tău</h2>
-      <p>Răspunsurile tale aleg împărțirea săptămânii, exercițiile, seriile, repetările, efortul și pauzele, după cele zece trepte ale scării. Totul rămâne pe telefon.</p>
+      <p>Răspunsurile tale aleg împărțirea săptămânii, exercițiile, seriile, repetările, efortul și pauzele, după cele zece trepte ale scării. Răspunsurile rămân pe telefon până legi tu aplicația de NUTRIX.</p>
       <label class="field">Cum să-ți spunem? (opțional)<input name="name" value="${esc(d.name)}" autocomplete="off"></label>
-      <label class="field">De ce te antrenezi? (opțional)<input name="why" value="${esc(d.why)}" maxlength="140" autocomplete="off" placeholder="sănătate, încredere, un examen"></label></div>`,
+      <label class="field">De ce te antrenezi? (opțional)<input name="why" value="${esc(d.why)}" maxlength="140" autocomplete="off" placeholder="sănătate, încredere, un examen"></label>${cloudRestoreHtml()}</div>`,
     `<h2>Corpul tău</h2>
       <div class="grid2"><label class="field">Greutate, kg<input name="weightKg" type="text" inputmode="decimal" value="${d.weightKg}"></label>
       <label class="field">Ore de somn, de obicei<input name="sleepH" type="text" inputmode="decimal" value="${d.sleepH}"></label></div>

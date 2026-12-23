@@ -11,6 +11,7 @@ import { markPhotos, progressHtml } from './ui/progress.ts';
 import { markSign, recoveryHtml, recoverySubmit, togglePain, toggleSign } from './ui/recovery.ts';
 import { chapterHtml, chaptersHtml, hitsHtml, markSection, refreshBook, scrollToSection, submitUnlock } from './ui/book.ts';
 import { bookProgramHtml, followSheet, programsHtml, setFilter, submitFollow } from './ui/bookprograms.ts';
+import { cloudAction, cloudInit } from './ui/cloud.ts';
 import { letPilotPick, pilot, pilotHtml, undo } from './ui/pilot.ts';
 import { importBackup, saveBodyKg, settingsAction, settingsHtml } from './ui/settings.ts';
 
@@ -117,7 +118,7 @@ document.addEventListener('click', (ev) => {
   // an icon is an SVGElement, not an HTMLElement: a tap right on it must count too
   const t = ev.target;
   if (!(t instanceof Element)) return;
-  const el = t.closest<HTMLElement>('[data-more],[data-close],[data-swap],[data-pick],[data-pillar],[data-photo],[data-rest],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio]');
+  const el = t.closest<HTMLElement>('[data-more],[data-close],[data-swap],[data-pick],[data-pillar],[data-photo],[data-rest],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud]');
   if (!el) return;
   const d = el.dataset;
   if (d['more'] != null) {
@@ -132,6 +133,7 @@ document.addEventListener('click', (ev) => {
   if (d['letpick'] != null) { letPilotPick(); return; }
   if (d['undo']) { keepPlace(() => undo(d['undo'] ?? '')); return; }
   if (d['cardio'] != null) { keepPlace(() => markCardio(Number(d['cardio']))); return; }
+  if (d['cloud']) { cloudAction(d['cloud']); return; }
   if (d['bf']) { setFilter(d['bf']); return; }
   if (d['pain']) { keepPlace(() => togglePain(d['pain'] ?? '')); return; }
   if (d['openall'] != null) { app?.querySelectorAll('details.bsec').forEach((x) => x.setAttribute('open', '')); return; }
@@ -208,6 +210,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 opening();
+cloudInit();
 if (!location.hash) location.replace(state.profile ? '#/home' : '#/quiz');
 if (route()[0] !== 'session') pilot();
 view();

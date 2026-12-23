@@ -2,6 +2,7 @@
    every section. */
 import { ALL_STEPS, RUNGS } from '../data/ladder.ts';
 import { many } from '../logic/autopilot.ts';
+import { linkCode } from '../logic/cloud.ts';
 import type { CardioDay } from '../logic/cardio.ts';
 import { addDays, daysBetween, mondayOf, weekdayOf } from '../logic/dates.ts';
 import { sessionTime, type SessionPlan } from '../logic/generator.ts';
@@ -59,7 +60,7 @@ function dueCard(): string {
   const card = (kicker: string, title: string, text: string, button: string) => `<section class="card act rise"><div><span class="kicker">${kicker}</span><b>${title}</b><p class="hint">${text}</p></div>${button}</section>`;
   const photo = state.photoDates.at(-1), sessions = Object.values(state.logs).filter((l) => l.done).length;
   if (photo && daysBetween(photo, today()) >= 28) return card('O dată pe lună', 'Pozele de progres', 'Din față, din lateral și din spate, în aceeași lumină.', '<button class="ghost small" data-photo>Făcute</button>');
-  if (sessions >= 8 && (!state.backedUp || daysBetween(state.backedUp, today()) >= 30)) return card('O dată pe lună', 'Copia de rezervă', 'Jurnalul stă doar pe telefonul acesta. Fișierul îl pui unde vrei tu.', '<button class="ghost small" data-export>Descarcă</button>');
+  if (!linkCode() && sessions >= 8 && (!state.backedUp || daysBetween(state.backedUp, today()) >= 30)) return card('O dată pe lună', 'Copia de rezervă', 'Jurnalul stă doar pe telefonul acesta. Fișierul îl pui unde vrei tu.', '<button class="ghost small" data-export>Descarcă</button>');
   return '';
 }
 

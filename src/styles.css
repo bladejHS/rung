@@ -484,3 +484,5 @@ body.building .building-veil { display: grid; animation: fade .3s both; }
   .ring .bar { stroke-dashoffset: var(--o); }
   .spark polyline { stroke-dashoffset: 0; }
 }
+.q-intro details { margin-top: 18px; }
+.q-intro summary { cursor: pointer; padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; }

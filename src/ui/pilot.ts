@@ -28,7 +28,7 @@ export function runPilot(): Change[] {
     if (!move) break;
     applyMove(state, move, today(), s.block);
   }
-  commit();
+  commit(true);
   return state.auto.changes.filter((c) => !known.has(c.id));
 }
 
@@ -79,6 +79,7 @@ export function pilotHtml(): string {
 
 export function undo(id: string): void {
   undoChange(state, id, today());
+  commit();
   runPilot();
   toast('Ai revenit la varianta dinainte.');
   render();
@@ -87,6 +88,7 @@ export function undo(id: string): void {
 /** The app takes the choice of the program back from the user. */
 export function letPilotPick(): void {
   state.auto.program = true;
+  commit();
   const news = runPilot();
   toast(news[0] ? `${news[0].text}.` : 'De acum aleg eu programul.');
   render();
