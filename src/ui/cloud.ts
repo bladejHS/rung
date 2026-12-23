@@ -122,7 +122,7 @@ export function cloudHtml(): string {
   return `<section class="sect" data-in data-key="cloud"><h2>Legătura cu NUTRIX</h2>
     <div class="item"><span class="txt">Cod</span><span class="end code"><b>${esc(code)}</b></span></div>
     <div class="item"><span class="txt">Ultima salvare în cloud</span><span class="end"><b>${info.at ? esc(when(info.at)) : 'Încă nu'}</b></span></div>
-    <p class="hint">Îl lipești o singură dată în NUTRIX: Setări, Planul meu, Legătura cu antrenamentele. Tot el îți aduce datele înapoi dacă reinstalezi RUNG, deci păstrează-l și nu-l da nimănui.</p>${err}
+    <p class="hint">Îl lipești o singură dată în NUTRIX, la Setări, Date și legături. Tot el îți aduce datele înapoi dacă reinstalezi RUNG, deci păstrează-l și nu-l da nimănui.</p>${err}
     <div class="btns"><button class="primary" data-cloud="copy">Copiază codul</button><button class="ghost" data-cloud="sync">Actualizează acum</button><button class="ghost" data-cloud="off">Dezleagă</button></div></section>`;
 }
 
