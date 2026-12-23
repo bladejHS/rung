@@ -1,7 +1,11 @@
 /* Scara: the two rails and the ten rungs, climbed one by one. Each opens on its own screen with the principles and what
    the app does with them. */
 import { ALL_STEPS, RAILS, RUNGS, type Rung } from '../data/ladder.ts';
+import { chapterLink } from './book.ts';
 import { commit, esc, hero, photo, state } from './core.ts';
+
+/** The chapter of the book behind a step: the rails are chapters 2 and 3, the rungs 4 to 13. */
+const chapterOf = (r: Rung) => (r.id === 'sustain' ? 2 : r.id === 'mindset' ? 3 : r.n + 3);
 
 const isRead = (id: string) => state.read.includes(id);
 
@@ -12,7 +16,7 @@ export function ladderHtml(): string {
   return `${hero('stairs', `${done} din ${ALL_STEPS.length} parcurse`, 'Scara mușchilor', 'Două balustrade te țin pe drum; zece trepte, de jos în sus, construiesc mușchiul. Urci în ordine: o treaptă de sus nu ține fără cele de dedesubt.')}
   <div class="pad"><div class="rails">${RAILS.map(rail).join('')}</div>
     <div class="ladder">${rungs}</div>
-    <p class="hint center">Sursa: <i>The Muscle Ladder</i>, Jeff Nippard, 2024. Principiile sunt reformulate, nu copiate.</p></div>`;
+    <p class="hint center">Sursa: <i>The Muscle Ladder</i>, Jeff Nippard, 2024. Capitolele întregi și cele 20 de programe sunt în <a href="#/cartea"><u>Cartea</u></a>.</p></div>`;
 }
 
 export function rungHtml(id: string): string {
@@ -24,6 +28,7 @@ export function rungHtml(id: string): string {
   <div class="pad">
     <ol class="points">${r.points.map((p, j) => `<li class="rise" style="--i:${j}">${esc(p)}</li>`).join('')}</ol>
     <section class="card app-does rise"><span class="kicker">Ce face aplicația pentru tine</span><p>${esc(r.app)}</p></section>
+    ${chapterLink(chapterOf(r), 'Capitolul întreg, punct cu punct')}
     <button class="${isRead(r.id) ? 'ghost' : 'primary'} wide" data-read="${r.id}">${isRead(r.id) ? 'Parcursă ✓' : 'Am parcurs treapta'}</button>
     <div class="pager">${prev ? `<a href="#/rung/${prev.id}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="#/rung/${next.id}">${esc(next.title)} →</a>` : '<span></span>'}</div>
   </div>`;

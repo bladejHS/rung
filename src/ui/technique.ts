@@ -1,9 +1,11 @@
-/* Tehnică: the exercise library with its checklists (rung 1), the cues of rung 4, and the pillar of the Pain-Free
-   Performance bonus chapters: the four-step bracing sequence and the tension dimmer. */
+/* Tehnică: the exercise library with its checklists (rung 1), the cues of rung 4, the 1RM calculator with its two tests
+   (rung 7), and the pillar of the Pain-Free Performance bonus chapters: the four-step bracing sequence and the tension
+   dimmer. */
 import { EXERCISES, exerciseById, MUSCLE_NAMES, MUSCLES, type Pattern } from '../data/exercises.ts';
 import { usable } from '../logic/generator.ts';
-import { e1rm, PCT_TABLE } from '../logic/progress.ts';
-import { esc, hero, n1, program, state } from './core.ts';
+import { e1rm, maxTests, PCT_TABLE, type TestStep } from '../logic/progress.ts';
+import { bookChecklist, chapterLink } from './book.ts';
+import { esc, hero, n1, parseNum, program, state } from './core.ts';
 import { lastSets } from './session.ts';
 
 const GROUPS: [string, Pattern[]][] = [
@@ -26,6 +28,30 @@ const DIMMER = [
   { v: 100, t: 'Maxim', d: 'Efort maxim: tot pilonul, 100%. Cu istoric de durere, mai multă tensiune chiar și la sarcini ușoare.' },
 ];
 
+const load = (best: number, pct: number) => n1(Math.round((best * pct) / 100 / 2.5) * 2.5);
+
+/** Table 10.1 in kilograms: the most reps possible at each weight, and the reps to train with. */
+const pctTable = (best: number) => `<figure class="tbl"><div class="scroll"><table><thead><tr><th>% din maxim</th><th>Greutate</th><th>Cel mult</th><th>De lucru, RPE 7–9</th></tr></thead><tbody>${PCT_TABLE.map(([pct, most, work]) => `<tr><td>${pct}%</td><td>${load(best, pct)} kg</td><td>${most} rep.</td><td>${work === '—' ? work : `${work} rep.`}</td></tr>`).join('')}</tbody></table></div></figure>`;
+
+export function maxText(kg: number, reps: number, rpe: number | null): string {
+  const best = e1rm(kg, reps, rpe);
+  if (!best) return '<p class="hint">Scrie greutatea și repetările.</p>';
+  const tests = maxTests(best);
+  const steps = (list: TestStep[]) => `<ol class="test">${list.map((s, i) => `<li class="${i === list.length - 1 ? 'work' : ''}"><b>${n1(s.kg)} kg</b><span>× ${s.reps}</span></li>`).join('')}</ol>`;
+  return `<p class="max"><b>${n1(best)} kg</b> maxim estimat</p>${reps > 6 ? '<p class="hint">Peste 6 repetări estimarea e mai slabă. Repetă calculul cu o serie de 3–6.</p>' : ''}${pctTable(best)}
+    <details class="bx"><summary><b>Testul AMRAP</b><small>cât mai multe repetări cu 90%, apoi treci rezultatul aici</small></summary>${steps(tests.amrap)}</details>
+    <details class="bx"><summary><b>Maximul adevărat</b><small>doar pentru avansați; te oprești la RPE 9,5</small></summary>${steps(tests.single)}</details>
+    <p class="hint">3–5 minute de pauză între seriile de încălzire ale testului. La împins, mereu cu cineva lângă tine; la genuflexiuni, cu siguranțele puse.</p>`;
+}
+
+export function maxSubmit(form: HTMLFormElement): boolean {
+  if (form.dataset['form'] !== 'rm') return false;
+  const d = new FormData(form), out = document.getElementById('rm-out');
+  const rpe = parseNum(d.get('rpe'));
+  if (out) out.innerHTML = maxText(parseNum(d.get('kg')), Math.round(parseNum(d.get('reps'))), rpe > 0 ? rpe : null);
+  return true;
+}
+
 export function techniqueHtml(): string {
   const p = state.profile;
   const mine = new Set(program()?.sessions.flatMap((s) => s.exercises.map((x) => x.exerciseId)) ?? []);
@@ -43,6 +69,10 @@ export function techniqueHtml(): string {
       <div class="dim-out" id="dim-out"><b>${DIMMER[3]!.t}</b><p>${DIMMER[3]!.d}</p></div></section>
     <section class="card rise"><h2>Zona neutră</h2><p>Neutru nu înseamnă o singură poziție, ci o zonă. Ea se îngustează cu greutatea, viteza, oboseala, durerea și lipsa de experiență. Pornești îngust și o lărgești treptat; accidentările apar mai ales în coborârile scăpate de sub control.</p>
       <p class="hint">Mentalitatea de stăpânire: calitate înainte de cantitate, feedback continuu, aceeași rigoare la fiecare repetare. Înveți în trei faze: lent și cu greșeli, apoi rafinat cu indicații, apoi pe pilot automat.</p></section>
+    <section class="card rise"><h2>Calculator de maxim (1RM)</h2><p class="hint">Dintr-o serie grea recentă, de 3–6 repetări. Are rost la genuflexiuni, împins la bancă, îndreptări și presă, mai ales pentru forță.</p>
+      <form class="inline rm" data-form="rm"><input name="kg" inputmode="decimal" placeholder="kg" aria-label="Greutatea seriei"><input name="reps" inputmode="numeric" placeholder="rep." aria-label="Repetări"><select name="rpe" aria-label="RPE"><option value="">RPE</option>${[7, 7.5, 8, 8.5, 9, 9.5, 10].map((r) => `<option value="${r}">${n1(r)}</option>`).join('')}</select><button class="primary small">Calculează</button></form>
+      <div id="rm-out"></div></section>
+    ${chapterLink(4, 'Tehnica și listele pentru 77 de exerciții')}
     ${groups}
   </div>`;
 }
@@ -58,12 +88,11 @@ export function exerciseHtml(id: string): string {
   const prev = lastSets(id, '9999-12-31');
   const best = prev ? Math.max(...prev.map((s) => e1rm(s.kg, s.reps, s.rpe))) : 0;
   const subs = EXERCISES.filter((x) => x.pattern === e.pattern && x.id !== e.id).slice(0, 4);
+  const tempo = `${e.focus ? `<p class="focus">${esc(e.focus)}</p>` : ''}<p class="hint">${e.timed ? 'Respiri scurt, fără să pierzi tensiunea din trunchi.' : 'Inspiri la coborâre, expiri la urcare. Coborârea controlată, 1–3 secunde; aceeași amplitudine la orice greutate.'}</p>`;
   return `${hero(e.equipment.includes('machine') ? 'machine' : e.equipment.includes('cable') ? 'cable' : 'dumbbell', MUSCLES.filter((m) => (e.targets[m] ?? 0) > 0).map((m) => MUSCLE_NAMES[m]).join(' · '), e.name)}
   <div class="pad">
-    <section class="card rise"><h2>Lista de verificare</h2><ol class="checks">${e.cues.map((c, i) => `<li style="--i:${i}">${esc(c)}</li>`).join('')}</ol>
-      ${e.focus ? `<p class="focus">${esc(e.focus)}</p>` : ''}
-      <p class="hint">Inspiri la coborâre, expiri la urcare. Coborârea controlată, 1–3 secunde; aceeași amplitudine la orice greutate.</p></section>
-    ${best ? `<section class="card rise"><h2>1RM estimat: ${n1(best)} kg</h2><div class="pct">${PCT_TABLE.map(([pct, reps]) => `<div><b>${pct}%</b><span>${n1(Math.round((best * pct) / 100 / 2.5) * 2.5)} kg</span><small>${reps} rep.</small></div>`).join('')}</div>
+    ${bookChecklist(e.id, tempo) || `<section class="card rise"><h2>Lista de verificare</h2><ol class="checks">${e.cues.map((c, i) => `<li style="--i:${i}">${esc(c)}</li>`).join('')}</ol>${tempo}</section>`}
+    ${best ? `<section class="card rise"><h2>1RM estimat: ${n1(best)} kg</h2><div class="pct">${PCT_TABLE.map(([pct, reps]) => `<div><b>${pct}%</b><span>${load(best, pct)} kg</span><small>${reps} rep.</small></div>`).join('')}</div>
       <p class="hint">Din ultima sesiune notată. Procentele sunt pentru exercițiile mari; la izolare contează repetările și RPE-ul.</p></section>` : ''}
     ${subs.length ? `<section class="card rise"><h2>Același tipar</h2><ul class="lib">${subs.map((x) => `<li><a href="#/ex/${x.id}"><b>${esc(x.name)}</b><small>${esc(x.cues[0] ?? '')}</small></a></li>`).join('')}</ul></section>` : ''}
   </div>`;

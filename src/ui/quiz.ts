@@ -11,7 +11,7 @@ import { commit, DAY_SHORT, esc, go, parseNum, state, today } from './core.ts';
 let step = 0;
 
 const EQUIP: [Equipment, string][] = [['barbell', 'Bară olimpică și discuri'], ['db', 'Gantere'], ['cable', 'Scripeți'], ['machine', 'Aparate'], ['bench', 'Bancă reglabilă'], ['pullup', 'Bară de tracțiuni']];
-const AVOID_IDS = ['back_squat', 'front_squat', 'bench', 'deadlift', 'ohp', 'dip', 'pull_up', 'barbell_row', 'bulgarian', 'db_lunge', 'good_morning', 'skull_crusher', 'nordic'];
+const AVOID_IDS = ['back_squat', 'front_squat', 'bench', 'deadlift', 'ohp', 'dip', 'pull_up', 'chin_up', 'barbell_row', 'bulgarian', 'db_lunge', 'bb_lunge', 'good_morning', 'skull_crusher', 'nordic', 'ghr', 'hanging_leg_raise'];
 const LEVELS: [Level, string, string][] = [
   ['beginner', 'Aproape la fiecare antrenament', 'Sub un an de sală serioasă. Progresezi de la o sesiune la alta.'],
   ['intermediate', 'De la o săptămână sau o lună la alta', 'Cam 2–5 ani de antrenament constant.'],
@@ -36,7 +36,8 @@ function steps(): string[] {
   return [
     `<div class="q-intro"><span class="kicker">Chestionar · 2 minute</span><h2>Construim programul tău</h2>
       <p>Răspunsurile tale aleg împărțirea săptămânii, exercițiile, seriile, repetările, efortul și pauzele, după cele zece trepte ale scării. Totul rămâne pe telefon.</p>
-      <label class="field">Cum să-ți spunem? (opțional)<input name="name" value="${esc(d.name)}" autocomplete="off"></label></div>`,
+      <label class="field">Cum să-ți spunem? (opțional)<input name="name" value="${esc(d.name)}" autocomplete="off"></label>
+      <label class="field">De ce te antrenezi? (opțional)<input name="why" value="${esc(d.why)}" maxlength="140" autocomplete="off" placeholder="sănătate, încredere, un examen"></label></div>`,
     `<h2>Corpul tău</h2><div class="seg">${chip('sex', 'm', 'Bărbat', d.sex === 'm', 'radio')}${chip('sex', 'f', 'Femeie', d.sex === 'f', 'radio')}</div>
       <div class="grid2"><label class="field">Vârstă<input name="age" type="number" inputmode="numeric" min="14" max="90" value="${d.age}"></label>
       <label class="field">Înălțime, cm<input name="heightCm" type="number" inputmode="numeric" min="130" max="230" value="${d.heightCm}"></label>
@@ -98,7 +99,7 @@ function read(form: HTMLFormElement): Profile {
   const bf = parseNum(d.get('bf')), goalKg = parseNum(d.get('goalKg'));
   const sex = d.get('sex'), level = d.get('level'), goal = d.get('goal'), job = d.get('job');
   return {
-    name: String(d.get('name') ?? '').trim().slice(0, 30),
+    name: String(d.get('name') ?? '').trim().slice(0, 30), why: String(d.get('why') ?? '').trim().slice(0, 140),
     sex: isSex(sex) ? sex : b.sex, age: parseNum(d.get('age')) || b.age, heightCm: parseNum(d.get('heightCm')) || b.heightCm,
     weightKg: parseNum(d.get('weightKg')) || b.weightKg, bf: bf >= 4 && bf <= 60 ? bf : null,
     level: isLevel(level) ? level : b.level, goal: isGoal(goal) ? goal : b.goal,

@@ -21,11 +21,15 @@ export interface State {
   read: string[];
   photoDates: string[];
   backedUp: string;
+  /** A deload started before the end of the block, with the block's start before it, to be able to go back. */
+  early: { from: string; until: string; start: string } | null;
+  /** The book program being followed: its number and its weekdays (0 = Monday). The table itself is not kept here. */
+  book: { n: number; weekdays: number[] } | null;
 }
 
 export const KEY = 'rung:v1';
 
-export const emptyState = (): State => ({ v: 1, profile: null, start: '', swaps: {}, logs: {}, weights: {}, waist: {}, sleep: {}, signs: {}, read: [], photoDates: [], backedUp: '' });
+export const emptyState = (): State => ({ v: 1, profile: null, start: '', swaps: {}, logs: {}, weights: {}, waist: {}, sleep: {}, signs: {}, read: [], photoDates: [], backedUp: '', early: null, book: null });
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -72,7 +76,7 @@ function parseProfile(v: unknown): Profile | null {
   const oneOf = <T extends string>(list: readonly T[]) => (x: unknown): x is T => typeof x === 'string' && list.some((y) => y === x);
   const listOf = <T extends string>(list: readonly T[]) => (x: unknown): x is T[] => Array.isArray(x) && x.every(oneOf(list));
   return {
-    name: pick('name', isStr), sex: pick('sex', oneOf(['m', 'f'])), age: pick('age', isNum), heightCm: pick('heightCm', isNum), weightKg: pick('weightKg', isNum),
+    name: pick('name', isStr), why: pick('why', isStr), sex: pick('sex', oneOf(['m', 'f'])), age: pick('age', isNum), heightCm: pick('heightCm', isNum), weightKg: pick('weightKg', isNum),
     bf: isNum(v['bf']) ? v['bf'] : null, level: pick('level', oneOf(['beginner', 'intermediate', 'advanced'])), goal: pick('goal', oneOf(['fatloss', 'recomp', 'muscle', 'strength'])),
     days: pick('days', isNum), weekdays: pick('weekdays', isNumList), minutes: pick('minutes', isNum),
     equipment: pick('equipment', listOf(['barbell', 'db', 'cable', 'machine', 'bodyweight', 'pullup', 'bench'])), dbMax: pick('dbMax', isNum),
@@ -89,12 +93,22 @@ function parseSigns(v: unknown): Record<string, number[]> {
   return out;
 }
 
+function parseEarly(v: unknown): State['early'] {
+  return isRecord(v) && str(v['from']) && str(v['until']) ? { from: str(v['from']), until: str(v['until']), start: str(v['start']) } : null;
+}
+
+function parseBook(v: unknown): State['book'] {
+  if (!isRecord(v)) return null;
+  const n = num(v['n'], 0);
+  return n >= 1 && n <= 20 ? { n, weekdays: numList(v['weekdays']).filter((d) => d >= 0 && d <= 6) } : null;
+}
+
 export function parseState(raw: unknown): State {
   if (!isRecord(raw)) throw new Error('Fișierul nu este un backup RUNG.');
   return {
     v: 1, profile: parseProfile(raw['profile']), start: str(raw['start']), swaps: strMap(raw['swaps']), logs: parseLogs(raw['logs']),
     weights: numMap(raw['weights']), waist: numMap(raw['waist']), sleep: numMap(raw['sleep']), signs: parseSigns(raw['signs']),
-    read: strList(raw['read']), photoDates: strList(raw['photoDates']), backedUp: str(raw['backedUp']),
+    read: strList(raw['read']), photoDates: strList(raw['photoDates']), backedUp: str(raw['backedUp']), early: parseEarly(raw['early']), book: parseBook(raw['book']),
   };
 }
 

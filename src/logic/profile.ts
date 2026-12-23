@@ -10,6 +10,8 @@ export type CardioKind = 'bike' | 'rower' | 'incline' | 'elliptical' | 'airbike'
 
 export interface Profile {
   name: string;
+  /** Why they train, in their own words: the top of the goal hierarchy (chapter 3), kept in sight on Azi. */
+  why: string;
   sex: Sex;
   age: number;
   heightCm: number;
@@ -56,7 +58,7 @@ export function defaultWeekdays(days: number): number[] {
 
 export function blankProfile(): Profile {
   return {
-    name: '', sex: 'm', age: 25, heightCm: 180, weightKg: 80, bf: null, level: 'beginner', goal: 'muscle', days: 4,
+    name: '', why: '', sex: 'm', age: 25, heightCm: 180, weightKg: 80, bf: null, level: 'beginner', goal: 'muscle', days: 4,
     weekdays: defaultWeekdays(4), minutes: 60, equipment: ['barbell', 'db', 'cable', 'machine', 'bodyweight', 'pullup', 'bench'],
     dbMax: 40, kneeSensitive: false, noAxial: false, pain: [], avoid: [], weak: [], cardio: ['bike', 'incline'], sleepH: 7, job: 'desk', slow: false, goalKg: null,
   };

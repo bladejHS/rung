@@ -1,15 +1,17 @@
 /* RUNG: routing, the bottom bar, the sheet, the opening, and one delegated listener for every screen. */
 import './styles.css';
 import { render, route, setRenderer, state, toast, go } from './ui/core.ts';
-import { homeHtml, markSvg } from './ui/home.ts';
+import { homeHtml, markSvg, saveWhy } from './ui/home.ts';
 import { quizBind, quizHtml } from './ui/quiz.ts';
 import { pickSwap, programHtml, swapSheet } from './ui/program.ts';
 import { addRest, sessionBind, sessionHtml, stopRest } from './ui/session.ts';
 import { ladderHtml, rungHtml, toggleRead } from './ui/ladder.ts';
-import { dimmerText, exerciseHtml, techniqueHtml } from './ui/technique.ts';
+import { dimmerText, exerciseHtml, maxSubmit, techniqueHtml } from './ui/technique.ts';
 import { markPhotos, progressHtml, progressSubmit } from './ui/progress.ts';
-import { recoveryHtml, recoverySubmit, toggleSign } from './ui/recovery.ts';
+import { recoveryHtml, recoverySubmit, setDeload, togglePain, toggleSign } from './ui/recovery.ts';
 import { nutritionHtml } from './ui/nutrition.ts';
+import { chapterHtml, chaptersHtml, hitsHtml, markSection, refreshBook, scrollToSection, submitUnlock } from './ui/book.ts';
+import { bookProgramHtml, followSheet, programsHtml, setFilter, submitFollow, unfollow } from './ui/bookprograms.ts';
 import { importBackup, settingsAction, settingsHtml } from './ui/settings.ts';
 
 const app = document.getElementById('app');
@@ -25,7 +27,9 @@ const TABS: [string, string, string][] = [
 ];
 
 const MORE: [string, string, string][] = [
-  ['technique', 'Tehnică', 'Biblioteca, pilonul, tensiunea'],
+  ['cartea', 'Cartea', 'Capitolele, punct cu punct'],
+  ['books', 'Programele din carte', 'Toate cele 20, copiate'],
+  ['technique', 'Tehnică', 'Biblioteca, pilonul, 1RM'],
   ['recovery', 'Recuperare', 'Somn, descărcare, durere'],
   ['nutrition', 'Nutriție', 'Calorii, proteine, suplimente'],
   ['settings', 'Setări', 'Chestionar, backup, surse'],
@@ -33,7 +37,7 @@ const MORE: [string, string, string][] = [
 
 function paintNav(active: string): void {
   if (!nav) return;
-  const tab = ['technique', 'recovery', 'nutrition', 'settings'].includes(active) ? 'more' : active === 'session' ? 'program' : active === 'rung' ? 'ladder' : active === 'ex' ? 'more' : active;
+  const tab = ['technique', 'recovery', 'nutrition', 'settings', 'ex', 'cartea', 'cap'].includes(active) ? 'more' : ['session', 'books', 'bp'].includes(active) ? 'program' : active === 'rung' ? 'ladder' : active;
   nav.innerHTML = TABS.map(([id, label, icon]) => `<a href="${id === 'more' ? '#' : `#/${id}`}" ${id === 'more' ? 'data-more' : ''} class="${tab === id ? 'on' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg><span>${label}</span></a>`).join('');
 }
 
@@ -69,6 +73,7 @@ function view(): void {
     quiz: quizHtml, home: homeHtml, program: programHtml, ladder: ladderHtml, technique: techniqueHtml,
     progress: progressHtml, recovery: recoveryHtml, nutrition: nutritionHtml, settings: settingsHtml,
     session: () => sessionHtml(a ?? '', b), rung: () => rungHtml(a ?? ''), ex: () => exerciseHtml(a ?? ''),
+    cartea: chaptersHtml, cap: () => chapterHtml(a ?? '', b), books: programsHtml, bp: () => bookProgramHtml(a ?? ''),
   };
   const make = html[name] ?? homeHtml;
   document.body.dataset['view'] = name;
@@ -77,24 +82,34 @@ function view(): void {
   paintNav(name);
   if (name === 'quiz') quizBind(toast);
   if (name === 'session') sessionBind(a ?? '', b);
+  if (name === 'cap') scrollToSection(b);
   countUp(app);
   requestAnimationFrame(() => app.querySelector('.view')?.classList.add('in'));
 }
 
 setRenderer(view);
 
+/** A change that redraws the same screen leaves the reader where they were. */
+function keepPlace(change: () => void): void {
+  const y = scrollY;
+  change();
+  scrollTo({ top: y });
+}
+
 let lastRoute = location.hash;
 addEventListener('hashchange', () => {
   const same = lastRoute.split('/')[1] === location.hash.split('/')[1];
   lastRoute = location.hash;
-  view();
+  // before the redraw: a chapter opened at a section scrolls to it itself
   if (!same) scrollTo({ top: 0 });
+  view();
 });
 
 document.addEventListener('click', (ev) => {
+  // an icon is an SVGElement, not an HTMLElement: a tap right on it must count too
   const t = ev.target;
-  if (!(t instanceof HTMLElement)) return;
-  const el = t.closest<HTMLElement>('[data-more],[data-close],[data-swap],[data-pick],[data-read],[data-pillar],[data-photo],[data-rest],[data-redo],[data-newblock],[data-export],[data-reset]');
+  if (!(t instanceof Element)) return;
+  const el = t.closest<HTMLElement>('[data-more],[data-close],[data-swap],[data-pick],[data-read],[data-pillar],[data-photo],[data-rest],[data-redo],[data-newblock],[data-export],[data-reset],[data-forget],[data-follow],[data-unfollow],[data-bf],[data-openall],[data-pain],[data-deload]');
   if (!el) return;
   const d = el.dataset;
   if (d['more'] != null) {
@@ -105,6 +120,12 @@ document.addEventListener('click', (ev) => {
   if (d['close'] != null) { closeSheet(); return; }
   if (d['swap']) { openSheet(swapSheet(d['swap'])); return; }
   if (d['pick'] != null) { pickSwap(d['pick']); return; }
+  if (d['follow']) { openSheet(followSheet(d['follow'])); return; }
+  if (d['unfollow'] != null) { unfollow(); return; }
+  if (d['bf']) { setFilter(d['bf']); return; }
+  if (d['pain']) { keepPlace(() => togglePain(d['pain'] ?? '')); return; }
+  if (d['deload']) { keepPlace(() => setDeload(d['deload'] === 'start')); return; }
+  if (d['openall'] != null) { app?.querySelectorAll('details.bsec').forEach((x) => x.setAttribute('open', '')); return; }
   if (d['read']) { toggleRead(d['read']); render(); return; }
   if (d['pillar'] != null) { el.classList.toggle('lit'); return; }
   if (d['photo'] != null) { markPhotos(); return; }
@@ -117,7 +138,10 @@ document.addEventListener('submit', (ev) => {
   const f = ev.target;
   if (!(f instanceof HTMLFormElement) || !f.dataset['form']) return;
   ev.preventDefault();
-  if (!progressSubmit(f)) recoverySubmit(f);
+  if (f.dataset['form'] === 'unlock') { void submitUnlock(f); return; }
+  if (f.dataset['form'] === 'follow') { submitFollow(f); return; }
+  if (f.dataset['form'] === 'why') { saveWhy(f); return; }
+  if (!progressSubmit(f) && !maxSubmit(f)) recoverySubmit(f);
 });
 
 document.addEventListener('input', (ev) => {
@@ -126,13 +150,25 @@ document.addEventListener('input', (ev) => {
     const out = document.getElementById('dim-out');
     if (out) out.innerHTML = dimmerText(Number(t.value));
   }
+  if (t instanceof HTMLInputElement && t.dataset['booksearch'] != null) {
+    const hits = document.getElementById('book-hits'), list = document.getElementById('book-list');
+    const html = hitsHtml(t.value);
+    if (hits) hits.innerHTML = html;
+    list?.classList.toggle('off', html !== '');
+  }
 });
 
 document.addEventListener('change', (ev) => {
   const t = ev.target;
-  if (t instanceof HTMLInputElement && t.dataset['sign'] != null) toggleSign(Number(t.dataset['sign']), t.checked);
+  if (t instanceof HTMLInputElement && t.dataset['sign'] != null) { const { sign } = t.dataset, on = t.checked; keepPlace(() => toggleSign(Number(sign), on)); }
   if (t instanceof HTMLInputElement && t.id === 'imp' && t.files?.[0]) void importBackup(t.files[0]);
 });
+
+// "toggle" does not bubble: caught on the way down
+document.addEventListener('toggle', (ev) => {
+  const t = ev.target;
+  if (t instanceof HTMLDetailsElement && t.open && t.dataset['sec']) markSection(t.dataset['sec']);
+}, true);
 
 /** The opening: the ladder's ten rungs light up from the bottom, then the name. Once a day; short and skippable. */
 function opening(): void {
@@ -154,6 +190,8 @@ opening();
 if (!location.hash) location.replace(state.profile ? '#/home' : '#/quiz');
 view();
 if (!state.profile && route()[0] !== 'quiz') go('quiz');
+
+void refreshBook();
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   addEventListener('load', () => { void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`); });

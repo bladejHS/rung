@@ -3,6 +3,7 @@
 import { exerciseById } from '../data/exercises.ts';
 import { scenario, targetRate, waistDelta, weeklyAverages, weeklyRate } from '../logic/body.ts';
 import { bestE1rm, plateau, strengthTrend, type SetLog } from '../logic/progress.ts';
+import { chapterLink } from './book.ts';
 import { commit, dateRo, esc, hero, n1, parseNum, program, render, spark, state, toast, today } from './core.ts';
 
 /** Sessions per exercise, from the log. */
@@ -57,6 +58,7 @@ export function progressHtml(): string {
     <section class="card rise"><h2>Poze de progres</h2>
       <p>${photoDue ? '<b>E timpul pentru pozele lunii.</b> ' : `Ultimele: ${esc(dateRo(lastPhoto ?? today()))}. `}Același fundal și aceeași lumină, telefonul între tine și sursa de lumină, tot corpul: din față, din lateral, din spate. La început lunar, apoi la 2–3 luni.</p>
       <button class="ghost wide" data-photo>Am făcut pozele azi</button></section>
+    ${chapterLink(3, 'Mentalitatea: așteptări, obiective, scenarii')}
   </div>`;
 }
 

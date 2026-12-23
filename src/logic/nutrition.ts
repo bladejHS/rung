@@ -31,10 +31,10 @@ export function cutDeficit(p: Pick<Profile, 'sex' | 'bf' | 'weightKg'>, maint: n
 
 /** Table 14.2: change from maintenance. Muscle gain: lean bulk for the experienced, a standard one for beginners. */
 export function goalChange(goal: Goal, beginner: boolean): { pct: number; label: string } {
-  if (goal === 'fatloss') return { pct: -0.15, label: 'Slăbire: 10–20% sub mențineri' };
+  if (goal === 'fatloss') return { pct: -0.15, label: 'Slăbire: 10–20% sub menținere' };
   if (goal === 'recomp') return { pct: -0.05, label: 'Recompoziție: în jurul menținerii, ușor sub' };
   if (goal === 'muscle') return beginner ? { pct: 0.1, label: 'Masă: surplus de 10%' } : { pct: 0.075, label: 'Masă curată: surplus de 5–10%' };
-  return { pct: 0.05, label: 'Forță: ușor peste mențineri' };
+  return { pct: 0.05, label: 'Forță: ușor peste menținere' };
 }
 
 const highFat = (p: Pick<Profile, 'sex' | 'bf'>) => p.bf != null && p.bf >= (p.sex === 'm' ? 25 : 32);

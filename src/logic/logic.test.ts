@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { EXERCISES, exerciseById, MUSCLES, type Muscle } from '../data/exercises.ts';
 import { forWeek, generate, pickSplit, prescribe, sessionMinutes, usable, volumeTargets, warmupSets, weekOf } from './generator.ts';
 import { blankProfile, defaultWeekdays, type Level, type Profile } from './profile.ts';
-import { bestE1rm, e1rm, plateau, suggestNext } from './progress.ts';
-import { scenario, weeklyAverages, weeklyRate } from './body.ts';
+import { bestE1rm, correctSet, e1rm, maxTests, plateau, suggestNext, weeksInUse } from './progress.ts';
+import { earlyDeload, scenario, weeklyAverages, weeklyRate } from './body.ts';
 import { fiber, maintenance, protein, targets } from './nutrition.ts';
 import { parseState } from './store.ts';
 
@@ -59,6 +59,20 @@ test('every session fits the time and every exercise keeps 1–4 working sets', 
       for (const x of s.exercises) assert.ok(x.sets >= 1 && x.sets <= 4, `${x.exerciseId} ${x.sets}`);
     }
   }
+});
+
+test('every program holds the six basic movements (rung 2)', () => {
+  for (const days of [2, 3, 4, 5, 6]) for (const minutes of [45, 60, 90]) for (const level of LEVELS) {
+    const have = new Set(generate({ ...blankProfile(), days, weekdays: defaultWeekdays(days), minutes, level }).sessions.flatMap((s) => s.exercises.map((x) => exerciseById(x.exerciseId)?.pattern)));
+    for (const m of ['squat', 'hinge', 'hPush', 'vPush', 'hPull', 'vPull'] as const) assert.ok(have.has(m), `${days} days, ${minutes} min, ${level}: no ${m}`);
+  }
+});
+
+test('a swap holds only inside its own movement', () => {
+  const p = blankProfile();
+  const second = (swap: string) => generate(p, { 'UP2:1': swap }).sessions[2]?.exercises[1]?.exerciseId;
+  assert.equal(second('db_press'), 'db_press');
+  assert.equal(second('machine_press'), generate(p).sessions[2]?.exercises[1]?.exerciseId);
 });
 
 const MAIN: Muscle[] = ['chest', 'back', 'quads', 'hamstrings', 'sideDelts'];
@@ -132,6 +146,36 @@ test('double progression, RPE overshoot and the dumbbell ceiling', () => {
   assert.equal(suggestNext(lp, rx, undefined, 30).kg, null);
 });
 
+test('the RPE of a set moves the weight of the next one', () => {
+  const press = exerciseById('leg_press')!, curl = exerciseById('db_curl')!;
+  assert.equal(correctSet(press, 100, 8, 7, 30), null, 'one point off is still on target');
+  assert.equal(correctSet(press, 100, null, 7, 30), null);
+  assert.equal(correctSet(press, 100, 9.5, 7.5, 30)?.kg, 90);
+  assert.equal(correctSet(press, 100, 8.5, 7, 30)?.kg, 95);
+  assert.equal(correctSet(press, 100, 6, 8, 30)?.kg, 110);
+  const small = correctSet(curl, 10, 6, 9, 30);
+  assert.equal(small?.kg, 10, 'the next dumbbell is 20% heavier: more reps instead');
+  assert.match(small?.note ?? '', /repetări în plus/);
+  assert.ok((correctSet(curl, 10, 10, 8, 30)?.kg ?? 0) < 10);
+  assert.equal(correctSet(curl, 30, 6, 8, 30)?.kg, 30, 'the heaviest dumbbell at hand');
+});
+
+test('the two 1RM tests climb from the empty bar', () => {
+  const t = maxTests(100);
+  assert.deepEqual(t.amrap.map((s) => s.kg), [20, 50, 60, 75, 85, 90]);
+  assert.deepEqual(t.single.map((s) => s.kg), [20, 50, 60, 75, 90, 97.5, 102.5]);
+  assert.ok(maxTests(30).amrap.every((s) => s.kg >= 20));
+});
+
+test('weeks in use restart after a month away; an early deload runs to a Sunday', () => {
+  assert.equal(weeksInUse(['2026-10-01', '2026-10-20', '2026-11-15', '2026-12-10'], '2026-12-24'), 12);
+  assert.equal(weeksInUse(['2026-06-01', '2026-11-19', '2026-12-10'], '2026-12-24'), 5);
+  assert.equal(weeksInUse(['2026-06-01'], '2026-12-24'), 0);
+  assert.equal(weeksInUse([], '2026-12-24'), 0);
+  assert.deepEqual(earlyDeload('2026-12-22'), { from: '2026-12-22', until: '2026-12-27' });
+  assert.deepEqual(earlyDeload('2026-12-25'), { from: '2026-12-25', until: '2027-01-03' });
+});
+
 test('estimated 1RM and plateau', () => {
   assert.equal(e1rm(100, 5), 116.7);
   assert.equal(e1rm(100, 5, 8), 123.3);
@@ -174,5 +218,8 @@ test('a backup is parsed field by field', () => {
   assert.deepEqual(s.profile?.weak, []);
   assert.deepEqual(s.weights, { '2027-01-01': 134 });
   assert.equal(s.logs['a']?.entries[0]?.sets[0]?.rpe, null);
+  assert.equal(s.profile?.why, '');
+  assert.equal(s.early, null);
+  assert.deepEqual(parseState({ early: { from: '2026-12-22', until: '2026-12-27', start: '2026-11-30' } }).early, { from: '2026-12-22', until: '2026-12-27', start: '2026-11-30' });
   assert.throws(() => parseState('x'));
 });

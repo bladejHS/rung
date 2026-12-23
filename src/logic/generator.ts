@@ -3,7 +3,7 @@
    techniques on the last set from the intermediate level (rung 9), and a block that ends in a deload (rung 10).
    Pure: the same answers always give the same program. */
 import { byMuscle, EXERCISES, exerciseById, MUSCLES, type Equipment, type Exercise, type Muscle, type Technique } from '../data/exercises.ts';
-import type { Goal, Level, Pain, Profile } from './profile.ts';
+import { PAIN_NAMES, type Goal, type Level, type Pain, type Profile } from './profile.ts';
 
 export type Role = 'primary' | 'secondary' | 'isolation';
 
@@ -50,14 +50,14 @@ const T: Record<string, Template> = {
   FB2_B: { id: 'FB2_B', name: 'Full body B', focus: 'Balans, tras vertical, înclinat', photo: 'dumbbell', slots: [s('primary', HINGE_A, 3), s('secondary', VPULL_A, 3), s('secondary', HPUSH_B, 3), s('secondary', SQUAT_B, 2), s('isolation', REAR, 2), s('isolation', TRI_OH, 2), s('isolation', ABS_U, 2)] },
   UP1: { id: 'UP1', name: 'Sus 1', focus: 'Piept și spate', photo: 'cable', slots: [s('primary', HPUSH_A, 3), s('secondary', HPULL_A, 3), s('isolation', SIDE_A, 2), s('secondary', VPULL_B, 3), s('isolation', CHEST_ISO, 2), s('isolation', BI_A, 2, 'arms'), s('isolation', TRI, 2, 'arms')] },
   LO1: { id: 'LO1', name: 'Jos 1', focus: 'Balans din șold', photo: 'dumbbell', slots: [s('primary', HINGE_A, 3), s('secondary', SQUAT_B, 3), s('isolation', LEGCURL, 3), s('isolation', CALF_A, 3), s('isolation', ABS_U, 3)] },
-  UP2: { id: 'UP2', name: 'Sus 2', focus: 'Tras vertical și umeri', photo: 'machine', slots: [s('primary', VPULL_A, 3), s('secondary', HPUSH_B, 3), s('secondary', HPULL_B, 3), s('isolation', SIDE_B, 3), s('isolation', REAR, 2), s('isolation', TRI_OH, 2, 'arms'), s('isolation', BI_B, 2, 'arms')] },
+  UP2: { id: 'UP2', name: 'Sus 2', focus: 'Tras vertical și umeri', photo: 'machine', slots: [s('primary', VPULL_A, 3), s('secondary', VPUSH, 3), s('secondary', HPULL_B, 3), s('secondary', HPUSH_B, 3), s('isolation', SIDE_B, 2), s('isolation', REAR, 2), s('isolation', TRI_OH, 2, 'arms'), s('isolation', BI_B, 2, 'arms')] },
   LO2: { id: 'LO2', name: 'Jos 2', focus: 'Genuflexiune și cvadricepși', photo: 'hero', slots: [s('primary', SQUAT_A, 3), s('secondary', HINGE_B, 3), s('isolation', LEGEXT, 2), s('isolation', LEGCURL, 2), s('isolation', CALF_B, 3), s('isolation', ABS_L, 3)] },
   PUSH1: { id: 'PUSH1', name: 'Împins 1', focus: 'Piept', photo: 'cable', slots: [s('primary', HPUSH_A, 3), s('secondary', VPUSH, 3), s('isolation', CHEST_ISO, 2), s('isolation', SIDE_A, 3), s('isolation', TRI_OH, 3)] },
   PULL1: { id: 'PULL1', name: 'Tras 1', focus: 'Dorsali', photo: 'machine', slots: [s('primary', VPULL_A, 3), s('secondary', HPULL_B, 3), s('isolation', LAT_ISO, 2), s('isolation', REAR, 2), s('isolation', BI_A, 3)] },
   LEGS1: { id: 'LEGS1', name: 'Picioare 1', focus: 'Cvadricepși', photo: 'hero', slots: [s('primary', SQUAT_A, 3), s('secondary', HINGE_B, 3), s('isolation', LEGEXT, 3), s('isolation', LEGCURL, 2), s('isolation', CALF_A, 3), s('isolation', ABS_U, 2)] },
   PUSH2: { id: 'PUSH2', name: 'Împins 2', focus: 'Umeri', photo: 'cable', slots: [s('primary', VPUSH, 3), s('secondary', HPUSH_B, 3), s('isolation', SIDE_B, 3), s('isolation', CHEST_ISO, 2), s('isolation', TRI, 3)] },
   PULL2: { id: 'PULL2', name: 'Tras 2', focus: 'Mijlocul spatelui', photo: 'machine', slots: [s('primary', HPULL_A, 3), s('secondary', VPULL_B, 3), s('isolation', REAR, 3), s('isolation', TRAPS, 2), s('isolation', BI_B, 2), s('isolation', HAMMER, 2)] },
-  LEGS2: { id: 'LEGS2', name: 'Picioare 2', focus: 'Fesieri și ischiogambieri', photo: 'dumbbell', slots: [s('primary', HINGE_A, 3), s('secondary', SQUAT_B, 3), s('secondary', GLUTE, 2), s('isolation', LEGCURL, 3), s('isolation', CALF_B, 3), s('isolation', ABS_L, 2)] },
+  LEGS2: { id: 'LEGS2', name: 'Picioare 2', focus: 'Fesieri și femurali', photo: 'dumbbell', slots: [s('primary', HINGE_A, 3), s('secondary', SQUAT_B, 3), s('secondary', GLUTE, 2), s('isolation', LEGCURL, 3), s('isolation', CALF_B, 3), s('isolation', ABS_L, 2)] },
 };
 
 export interface SplitInfo { key: string; name: string; why: string; templates: string[] }
@@ -93,22 +93,27 @@ export function volumeTargets(p: Pick<Profile, 'level' | 'minutes' | 'weak'>): R
 
 /** Exercises a pain area pushes back (rung 2: avoid what hurts; find a new entry point). */
 const PAIN_AVOID: Record<Pain, string[]> = {
-  shoulder: ['ohp', 'dip', 'bench', 'incline_bench', 'skull_crusher'],
-  elbow: ['skull_crusher', 'ez_curl', 'db_oh_ext'],
-  lowback: ['deadlift', 'barbell_row', 'good_morning', 'back_squat', 'front_squat', 'back_ext'],
-  knee: ['bulgarian', 'db_lunge', 'nordic', 'front_squat', 'back_squat'],
-  hip: ['deadlift', 'bulgarian', 'db_lunge'],
+  shoulder: ['ohp', 'dip', 'bench', 'incline_bench', 'skull_crusher', 'bb_upright_row', 'cable_upright_row', 'db_pullover'],
+  elbow: ['skull_crusher', 'db_skull', 'ez_curl', 'bb_curl', 'db_oh_ext'],
+  lowback: ['deadlift', 'barbell_row', 'pendlay_row', 'good_morning', 'back_squat', 'front_squat', 'back_ext', 'bb_lunge'],
+  knee: ['bulgarian', 'db_lunge', 'bb_lunge', 'nordic', 'ghr', 'front_squat', 'back_squat'],
+  hip: ['deadlift', 'bulgarian', 'db_lunge', 'bb_lunge'],
 };
 
-export function usable(e: Exercise, p: Pick<Profile, 'equipment' | 'noAxial' | 'kneeSensitive' | 'avoid' | 'pain'>): boolean {
+type Limits = Pick<Profile, 'equipment' | 'noAxial' | 'kneeSensitive' | 'avoid' | 'pain'>;
+
+/** Why an exercise does not suit the answers, or an empty string when it does. */
+export function whyNot(e: Exercise, p: Limits): string {
   const have = new Set<Equipment>([...p.equipment, 'bodyweight']);
-  if (!e.equipment.every((q) => have.has(q))) return false;
-  if (p.avoid.includes(e.id)) return false;
-  if (p.noAxial && e.axial) return false;
-  if (p.kneeSensitive && e.kneeHeavy) return false;
-  if (p.pain.some((x) => PAIN_AVOID[x].includes(e.id))) return false;
-  return true;
+  if (!e.equipment.every((q) => have.has(q))) return 'nu ai echipamentul';
+  if (p.avoid.includes(e.id)) return 'nu îl vrei în program';
+  if (p.noAxial && e.axial) return 'fără greutate pe spate';
+  if (p.kneeSensitive && e.kneeHeavy) return 'genunchi sensibili';
+  const pain = p.pain.find((x) => PAIN_AVOID[x].includes(e.id));
+  return pain ? `durere: ${PAIN_NAMES[pain].toLowerCase()}` : '';
 }
+
+export const usable = (e: Exercise, p: Limits): boolean => whyNot(e, p) === '';
 
 export interface Prescription {
   reps: [number, number];
@@ -116,6 +121,19 @@ export interface Prescription {
   lastRpe: number;
   rest: [number, number];
   warmups: number;
+}
+
+/** A row of a book program as printed, next to the numbers the app works with. */
+export interface BookLine {
+  en: string;
+  warmups: string;
+  reps: string;
+  early: string;
+  last: string;
+  rest: string;
+  time: string;
+  /** Why the exercise is not the printed one; empty when it is. */
+  swapped: string;
 }
 
 export interface PlannedExercise extends Prescription {
@@ -127,9 +145,16 @@ export interface PlannedExercise extends Prescription {
   subs: string[];
   /** Agonist–antagonist pair: done back to back, 30–60 s between (rung 8). */
   superset: string | null;
+  book?: BookLine;
 }
 
-export interface SessionPlan { id: string; name: string; focus: string; photo: string; weekday: number; exercises: PlannedExercise[]; minutes: number }
+export interface SessionPlan {
+  id: string; name: string; focus: string; photo: string; weekday: number; exercises: PlannedExercise[]; minutes: number;
+  /** The time range printed in the book, for its programs. */
+  time?: string;
+}
+
+export const sessionTime = (s: SessionPlan) => (s.time ? `${s.time} min` : `~${s.minutes} min`);
 
 export interface Program {
   split: SplitInfo;
@@ -138,6 +163,8 @@ export interface Program {
   blockWeeks: number;
   volume: Record<Muscle, { sets: number; target: [number, number] }>;
   notes: string[];
+  /** Set when the program is one of the twenty in the book. */
+  book?: { n: number; days: number };
 }
 
 const SMALL: Muscle[] = ['sideDelts', 'rearDelts', 'calves', 'abs', 'traps'];
@@ -147,6 +174,7 @@ export function prescribe(e: Exercise, role: Role, goal: Goal, level: Level): Pr
   const machineLike = e.equipment.includes('machine') || e.equipment.includes('cable') || e.equipment.includes('db');
   const small = SMALL.some((m) => (e.targets[m] ?? 0) > 0);
   // the deadlift is the most draining lift: fewer reps and further from failure (chapter 15's programs)
+  if (e.timed) return { reps: [15, 60], earlyRpe: 8, lastRpe: 9, rest: [1, 2], warmups: 0 };
   if (e.id === 'deadlift') return { reps: goal === 'strength' ? [3, 5] : [5, 8], earlyRpe: 6, lastRpe: 7, rest: [3, 5], warmups: 3 };
   if (role === 'primary') {
     const reps: [number, number] = goal === 'strength' ? [3, 5] : level === 'beginner' || machineLike ? [8, 10] : [6, 8];
@@ -173,7 +201,10 @@ function pickExercise(slot: Slot, p: Profile, used: Set<string>): { id: string; 
     ok.push(...fallback);
   }
   // a fresh exercise only among the equally suitable ones: a beginner keeps the leg press rather than a goblet squat
-  const rank = (e: Exercise) => (p.level === 'beginner' ? beginnerRank(e) : 0);
+  // and a goblet squat stands in for a loaded one only when nothing else is left: the dumbbells run out too soon
+  const light = (e: Exercise) => (slot.role !== 'isolation' && e.pattern === 'squat' && e.equipment.includes('db') && p.dbMax < 40 ? 3 : 0);
+  const rank = (e: Exercise) => (p.level === 'beginner' ? beginnerRank(e) : 0) + light(e);
+  ok.sort((a, b) => light(a) - light(b));
   const best = rank(ok[0]!);
   const fresh = ok.find((e) => rank(e) === best && !used.has(e.id)) ?? ok[0]!;
   const subs = ok.filter((e) => e.id !== fresh.id).slice(0, 2).map((e) => e.id);
@@ -206,7 +237,7 @@ export function weeklyVolume(sessions: SessionPlan[]): Record<Muscle, number> {
   return byMuscle((m) => Math.round(v[m] * 10) / 10);
 }
 
-const mainMuscle = (x: PlannedExercise): Muscle | null => {
+export const mainMuscle = (x: PlannedExercise): Muscle | null => {
   const e = exerciseById(x.exerciseId);
   if (!e) return null;
   const top = [...MUSCLES].sort((a, b) => (e.targets[b] ?? 0) - (e.targets[a] ?? 0))[0];
@@ -230,7 +261,9 @@ export function generate(p: Profile, swaps: Record<string, string> = {}): Progra
       const slotKey = `${tid}:${j}`;
       const swapped = swaps[slotKey];
       const swapEx = swapped ? exerciseById(swapped) : undefined;
-      const id = swapEx && usable(swapEx, p) ? swapEx.id : pick.id;
+      // a swap saved for another movement (an older template) does not carry over
+      const fits = swapEx && usable(swapEx, p) && (slot.options.includes(swapEx.id) || swapEx.pattern === exerciseById(pick.id)?.pattern);
+      const id = swapEx && fits ? swapEx.id : pick.id;
       used.add(id);
       const e = exerciseById(id)!;
       exercises.push({
@@ -274,7 +307,9 @@ export function generate(p: Profile, swaps: Record<string, string> = {}): Progra
   for (const ss of sessions) {
     for (let guard = 0; guard < 30 && sessionMinutes(ss.exercises) > p.minutes; guard++) {
       const iso = ss.exercises.filter((x) => x.role === 'isolation' && x.sets > 2).sort((a, b) => b.sets - a.sets)[0];
-      const sec = ss.exercises.filter((x) => x.role !== 'isolation' && x.sets > 2).sort((a, b) => b.sets - a.sets)[0];
+      // the first lift of the day is the last to lose a set
+      const compound = [...ss.exercises].reverse().filter((x) => x.role !== 'isolation' && x.sets > 2).sort((a, b) => b.sets - a.sets);
+      const sec = compound.find((x) => x.role === 'secondary') ?? compound[0];
       if (iso) iso.sets--;
       else if (sec) sec.sets--;
       else {
@@ -326,10 +361,18 @@ export function weekOf(start: string, today: string, blockWeeks: number): WeekPl
   return { week, block, deload, label };
 }
 
+/** An RPE as printed, two points lower: "~7-8" becomes "~5-6". */
+const easier = (rpe: string) => rpe.replace(/\d+/g, (d) => String(Number(d) - 2));
+
 /** The week's version of an exercise: the first week eases in by 1 RPE, the deload cuts sets by ~40% and RPE by 2
  *  (rung 10), the peak week takes isolation to failure. */
 export function forWeek(x: PlannedExercise, w: WeekPlan, blockWeeks: number): PlannedExercise {
-  if (w.deload) return { ...x, sets: Math.max(1, Math.round(x.sets * 0.6)), earlyRpe: x.earlyRpe - 2, lastRpe: x.lastRpe - 2, technique: null };
+  if (w.deload) {
+    const book = x.book ? { ...x.book, early: easier(x.book.early), last: easier(x.book.last) } : undefined;
+    return { ...x, sets: Math.max(1, Math.round(x.sets * 0.6)), earlyRpe: x.earlyRpe - 2, lastRpe: x.lastRpe - 2, technique: null, ...(book ? { book } : {}) };
+  }
+  // the book's tables stay as printed from week to week: progress comes from reps and load
+  if (x.book) return x;
   if (w.week === 1) return { ...x, earlyRpe: x.earlyRpe - 1, lastRpe: x.lastRpe - 1, technique: null };
   if (w.week === blockWeeks - 1 && x.role === 'isolation') return { ...x, lastRpe: 10 };
   return x;
@@ -339,9 +382,10 @@ export const ROLE_NAMES: Record<Role, string> = { primary: 'Principal', secondar
 
 export const TECHNIQUE_NAMES: Record<Technique, { name: string; how: string }> = {
   lengthened: { name: 'Parțiale în întindere', how: 'După ultima repetare completă, mai faci repetări pe jumătatea de jos, în întindere, până nu mai merg.' },
-  drop: { name: 'Serie descendentă', how: 'La eșec, scazi greutatea cu 20–30% și mai faci 3–5 repetări.' },
+  drop: { name: 'Dropset', how: 'La eșec, scazi greutatea cu 20–30% și mai faci 3–5 repetări.' },
   myo: { name: 'Myo-reps', how: 'Până la eșec, 3–4 secunde pauză, 4 repetări; repeți până nu mai ies 4.' },
   stretch: { name: 'Întindere cu greutate', how: 'După ultima repetare ții 10–20 de secunde în poziția de întindere.' },
+  cheat: { name: 'Repetări trișate', how: 'După ultima repetare curată mai faci câteva cu un elan mic. Coborârea rămâne controlată.' },
 };
 
 /** Specific warm-up sets for a working weight (rung 1, Sustainability chapter). */

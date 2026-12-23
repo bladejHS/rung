@@ -55,8 +55,8 @@ export const RUNGS: Rung[] = [
     id: 'selection', n: 2, title: 'Alegerea exercițiilor', line: 'Cele șase mișcări de bază, apoi izolarea.', photo: 'machine',
     points: [
       'Cele șase tipare: genuflexiune, balans din șold, împins orizontal, împins vertical, tras orizontal, tras vertical. Fiecare program are cel puțin unul din fiecare.',
-      'Exercițiile compuse merg primele; izolarea umple golurile: umerii laterali și posteriori, bicepsul, tricepsul în întindere, ischiogambierii, gambele, abdomenul.',
-      'Flexiile pentru ischiogambieri sunt aproape obligatorii; varianta șezând a crescut mai mult mușchiul decât cea culcat.',
+      'Exercițiile compuse merg primele; izolarea umple golurile: umerii laterali și posteriori, bicepsul, tricepsul în întindere, femuralii, gambele, abdomenul.',
+      'Flexiile pentru femurali sunt aproape obligatorii; varianta șezând a crescut mai mult mușchiul decât cea culcat.',
       'Tricepsul crește mai bine cu extensii deasupra capului.',
       'Variație controlată: exerciții diferite de la o zi la alta, aceleași de la o săptămână la alta.',
       'Exercițiul optim: tensiune mare, se simte bine, e ușor de progresat. Evită ce doare și ce urăști.',
@@ -72,14 +72,14 @@ export const RUNGS: Rung[] = [
       'Scara RPE: 10 = maxim; 9 = o repetare în rezervă; 8 = două; 7 = trei; 5–6 = patru-șase.',
       'Exercițiile compuse principale: RPE 6–8. Compusele secundare: 8–10. Izolarea: 9–10. Eșecul doar pe ultima serie.',
     ],
-    app: 'Fiecare exercițiu are RPE-ul pentru primele serii și pentru ultima. La jurnal notezi RPE-ul, iar aplicația ajustează greutatea următoare.',
+    app: 'Fiecare exercițiu are RPE-ul pentru primele serii și pentru ultima. Notezi RPE-ul fiecărei serii, iar aplicația ajustează greutatea seriei următoare și a sesiunii următoare.',
   },
   {
-    id: 'overload', n: 4, title: 'Suprasarcină progresivă', line: 'Dubla progresie, în fiecare săptămână.', photo: 'notebook',
+    id: 'overload', n: 4, title: 'Supraîncărcare progresivă', line: 'Dubla progresie, în fiecare săptămână.', photo: 'notebook',
     points: [
       'Nouă căi: greutate, repetări, dubla progresie, serii în plus, tehnică mai bună, viteză, conexiunea minte–mușchi, pauze mai scurte, tehnici dincolo de eșec.',
       'Dubla progresie: adaugi repetări până la capătul de sus al intervalului, apoi urci greutatea și revii jos.',
-      'Indicații de concentrare: strânge bicepsul ca să miști greutatea; simte dorsalii întinzându-se; gândește-te la mijlocul umărului; strânge și întinde ischiogambierii.',
+      'Indicații de concentrare: strânge bicepsul ca să miști greutatea; simte dorsalii întinzându-se; gândește-te la mijlocul umărului; strânge și întinde femuralii.',
       'Începătorii țin aceleași exerciții 3–6 luni; avansații rotesc variațiile la 2–6 luni, păstrând tiparele. Fiecare exercițiu cel puțin o lună.',
     ],
     app: 'După fiecare antrenament, aplicația îți propune greutatea și repetările pentru data viitoare. Dacă ganterele s-au terminat, trece la repetări, coborâre lentă și pauză în întindere.',
@@ -116,7 +116,7 @@ export const RUNGS: Rung[] = [
       'Pentru forță: 50–80% din serii la 1–5 repetări.',
       'După prima serie: dacă RPE-ul a ieșit cu peste 1 mai mare decât ținta, scazi 5–10%; mai mic, urci 5–10%.',
     ],
-    app: 'Intervalele vin din obiectivul tău, iar calculatorul de 1RM și tabelul cu procente sunt în Progres.',
+    app: 'Intervalele vin din obiectivul tău, iar calculatorul de 1RM și tabelul cu procente sunt în Tehnică.',
   },
   {
     id: 'rest', n: 8, title: 'Pauze', line: 'Cât stai între serii.', photo: 'rest',
@@ -131,8 +131,8 @@ export const RUNGS: Rung[] = [
   {
     id: 'advanced', n: 9, title: 'Tehnici avansate', line: 'Doar după ce te opresc cele simple.', photo: 'cable',
     points: [
-      'Repetările parțiale în întindere au cele mai bune dovezi: la final de serie, la flexii pentru ischiogambieri, tracțiuni la helcometru, biceps, umeri laterali.',
-      'Seriile descendente: scazi 20–30% și mai faci 3–5 repetări; doar la izolare și aparate, pe ultima serie.',
+      'Repetările parțiale în întindere au cele mai bune dovezi: la final de serie, la flexii pentru femurali, tracțiuni la helcometru, biceps, umeri laterali.',
+      'Dropset: scazi 20–30% și mai faci 3–5 repetări; doar la izolare și aparate, pe ultima serie.',
       'Myo-reps: până la eșec, 3–4 secunde pauză, 4 repetări, repeți până nu mai ies 4.',
       'Întinderea cu greutate 10–20 de secunde după ultima serie: la împins pentru piept, extensii pentru triceps, flexii ale gambei, gambe.',
       'Repetările trișate: doar avansați, doar ultimele, cu coborâre controlată.',
@@ -148,7 +148,7 @@ export const RUNGS: Rung[] = [
       'Prioritate: exercițiile cheie și grupele slabe vin primele în săptămână și în antrenament, după o zi liberă.',
       'Specializare pentru avansați: cu 20–40% mai mult volum pentru 1–2 grupe, 4–12 săptămâni.',
     ],
-    app: 'Programul tău e un bloc cu RPE care urcă, urmat de descărcare. La final de bloc, aplicația te întreabă ce rotești.',
+    app: 'Programul tău e un bloc cu RPE care urcă, urmat de descărcare; dacă bifezi semnele de oboseală, descărcarea poate porni mai devreme. La final de bloc vezi ce exerciții ajutătoare poți roti.',
   },
 ];
 

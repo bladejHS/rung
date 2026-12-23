@@ -74,6 +74,12 @@ export function waistDelta(waist: Record<string, number>): number | null {
   return Math.round((list[list.length - 1]![1] - list[0]![1]) * 10) / 10;
 }
 
+/** Chapter 13: a deload started early runs to the end of the week, and through the next one when the week is almost over. */
+export function earlyDeload(today: string): { from: string; until: string } {
+  const sunday = addDays(mondayOf(today), 6);
+  return { from: today, until: weekdayOf(today) >= 3 ? addDays(sunday, 7) : sunday };
+}
+
 /** The signs that a deload is due (Sustainability chapter). Two or more at once: deload now. */
 export const DELOAD_SIGNS = [
   'Dureri de articulații care nu trec',

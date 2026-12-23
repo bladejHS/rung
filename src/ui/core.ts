@@ -1,26 +1,49 @@
 /* The app's shared pieces: the state, the derived program, routing, formatting and small view helpers. */
 import { generate, weekOf, type Program, type WeekPlan } from '../logic/generator.ts';
 import { mondayOf } from '../logic/body.ts';
+import type { BookPack, BookProgram } from '../logic/book.ts';
+import { fromBook, programByNumber } from '../logic/bookprogram.ts';
+import { savedPack } from '../logic/bookstore.ts';
+import type { Profile } from '../logic/profile.ts';
 import { load, save, type State } from '../logic/store.ts';
 
 export const state: State = load();
 
+/** The opened book, or null while it is locked on this phone. */
+export const library: { pack: BookPack | null } = { pack: savedPack() };
+
+/** The book program being followed, when the book is open. */
+export const followed = (): BookProgram | null => (library.pack && state.book ? programByNumber(library.pack, state.book.n) : null);
+
 let cached: { sig: string; program: Program } | null = null;
 
-/** The program, rebuilt only when the answers or the swaps change. */
+/** The program these answers give, with the saved swaps: also used to show what a changed answer does. */
+export function programFor(profile: Profile): Program {
+  const book = followed();
+  return book ? fromBook(book, profile, state.swaps, state.book?.weekdays ?? []) : generate(profile, state.swaps);
+}
+
+/** The program, rebuilt only when the answers, the swaps or the chosen book program change. */
 export function program(): Program | null {
   if (!state.profile) return null;
-  const sig = JSON.stringify([state.profile, state.swaps]);
-  if (!cached || cached.sig !== sig) cached = { sig, program: generate(state.profile, state.swaps) };
+  const sig = JSON.stringify([state.profile, state.swaps, state.book, followed() ? library.pack?.built : '']);
+  if (!cached || cached.sig !== sig) cached = { sig, program: programFor(state.profile) };
   return cached.program;
 }
 
 export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const today = () => localDay();
 
+/** A deload the user started before the end of the block. */
+export const earlyDeloadOn = () => !!state.early && today() >= state.early.from && today() <= state.early.until;
+
 export function currentWeek(): WeekPlan {
   const prog = program();
-  return weekOf(state.start || mondayOf(today()), today(), prog?.blockWeeks ?? 6);
+  const weeks = prog?.blockWeeks ?? 6;
+  const w = weekOf(state.start || mondayOf(today()), today(), weeks);
+  if (earlyDeloadOn()) return { ...w, week: weeks, deload: true, label: 'Descărcare mai devreme' };
+  // a book program has no entry or peak week: the table is the same until the lighter week
+  return prog?.book && !w.deload ? { ...w, label: `Săptămâna ${w.week}` } : w;
 }
 
 export function commit(): void { save(state); }
@@ -35,6 +58,8 @@ export const DAY_SHORT = ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D'];
 
 export const dateRo = (d: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) =>
   new Date(`${d}T12:00:00`).toLocaleDateString('ro-RO', opts);
+
+export const NUTRIX_URL = 'https://bladejhs.github.io/beast-nutrition/';
 
 export const photo = (name: string) => `${import.meta.env.BASE_URL}photos/${name}.webp`;
 
