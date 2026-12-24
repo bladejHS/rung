@@ -129,13 +129,13 @@ export const RUNGS: Rung[] = [
   {
     id: 'advanced', n: 9, title: 'Tehnici avansate', line: 'Doar după ce te opresc cele simple.', photo: 'handstand',
     points: [
-      'Repetările parțiale în întindere au cele mai bune dovezi: la final de serie, la Leg Curl, Lat Pulldown, biceps și umeri laterali.',
-      'Dropset: scazi 20–30% și mai faci 3–5 repetări; doar la izolare și aparate, pe ultima serie.',
-      'Myo-reps: până la eșec, 3–4 secunde pauză, 4 repetări, repeți până nu mai ies 4.',
-      'Întinderea cu greutate 10–20 de secunde după ultima serie: la Machine Chest Press, Overhead Triceps Extension, Leg Curl și gambe.',
-      'Repetările trișate: doar avansați, doar ultimele, cu coborâre controlată.',
+      'Tehnicile avansate sunt pentru platourile încăpățânate, după primul an sau doi. Cei mai mulți progresează fără ele.',
+      'O tehnică duce seria dincolo de eșec și obosește mult: se face doar pe ultima serie, la puține exerciții.',
+      'Dropset-ul și myo-reps se fac doar la aparate și la izolare. Nimic dincolo de eșec sub o bară care te poate prinde.',
+      'Repetările parțiale în întindere au cele mai bune dovezi. Dropset-ul crește mușchiul cât o serie obișnuită, în mai puțin timp.',
+      'Repetările de după eșec nu intră în jurnal: progresul se măsoară doar în cele curate.',
     ],
-    app: 'Începătorii nu primesc tehnici. De la intermediar, ultima serie a unor exerciții de izolare primește tehnica potrivită.',
+    app: 'De la intermediar, ultima serie primește singură tehnica potrivită: cea tipărită în carte sau, la programul făcut din răspunsurile tale, la cel mult două exerciții pe zi. În antrenament ai pașii și greutatea pentru dropset, iar din fișa exercițiului pui sau scoți una cu o atingere. În descărcare nu e niciuna.',
   },
   {
     id: 'period', n: 10, title: 'Periodizare', line: 'Blocuri, descărcări, prioritate.', photo: 'turf',

@@ -9,9 +9,9 @@ import { pilot } from './pilot.ts';
 
 const PACK_URL = `${import.meta.env.BASE_URL}book.enc`;
 const PHOTOS: Record<number, string> = { 1: 'handstand', 2: 'night', 3: 'runner', 4: 'balance', 5: 'rack', 6: 'gloves', 7: 'plate', 8: 'barbell', 9: 'lanes', 10: 'plate', 11: 'ridge', 12: 'handstand', 13: 'turf', 14: 'forest', 15: 'boxer', 16: 'watch', 17: 'balance' };
-const ROUTES: Record<string, string> = { quiz: 'Chestionar', ladder: 'Scara', books: 'Programele din carte', recovery: 'Recuperare', program: 'Program', home: 'Azi', progress: 'Progres', technique: 'Tehnică', auto: 'Pilot automat', 'program/cardio': 'Program, Cardio', 'program/bloc': 'Program, Blocul' };
-/** The pack knows the screens, not the parts of Program: these two sections speak of one part. */
-const PART_OF: Record<string, string> = { 'b8.5': 'program/bloc', 'b14.22': 'program/cardio' };
+const ROUTES: Record<string, string> = { quiz: 'Chestionar', ladder: 'Scara', books: 'Programele din carte', recovery: 'Recuperare', program: 'Program', home: 'Azi', progress: 'Progres', technique: 'Tehnică', auto: 'Pilot automat', 'program/cardio': 'Program, Cardio', 'program/bloc': 'Program, Blocul', 'rung/advanced': 'Scara, treapta 9' };
+/** The pack knows the screens, not the parts of Program or the pages of the ladder: these sections speak of one of them. */
+const PART_OF: Record<string, string> = { 'b8.5': 'program/bloc', 'b12.7': 'rung/advanced', 'b14.22': 'program/cardio' };
 
 export const chapterRef = (n: number, page = '') => `Capitolul ${n}${page ? `, p. ${page.replace('-', '–')}` : ''}`;
 const sectionId = (chapter: number, section: number) => `b${chapter}.${section}`;

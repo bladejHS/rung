@@ -445,8 +445,32 @@ select { -webkit-appearance: none; appearance: none; text-overflow: ellipsis; }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .set.done :is(input, select) { background: transparent; color: var(--tx); }
 .fix { margin-top: 10px; padding: 11px 14px; border-radius: 12px; background: rgba(230, 196, 143, .12); color: #f0dfc3; font-size: 14.5px; animation: unfold .5s var(--out); }
-.tech { margin-top: 12px; color: var(--soft); font-size: 14.5px; }
-.tech b { color: var(--lamp); }
+/* rung 9: a set as its reps, each as tall as the weight travels; what a technique adds after them is lit */
+.setpic { display: flex; gap: 14px; }
+.setpic > span { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.setpic > span > span { display: flex; gap: 13px; }
+.setpic i { display: flex; align-items: flex-end; gap: 4px; height: 44px; }
+.setpic b { width: 8px; height: 100%; border-radius: 2px; background: #8d8e92; transform-origin: 50% 100%; }
+.setpic small { color: var(--mu); font-size: 13px; line-height: 1.3; white-space: nowrap; }
+.setpic .add b { background: var(--lamp); }
+.setpic .add small { color: var(--lamp); }
+.setpic [data-bar='half'] b { height: 50%; }
+.setpic [data-bar='thin'] b { width: 4px; margin: 0 2px; }
+.setpic [data-bar='lean'] b { transform: rotate(11deg); }
+.setpic [data-bar='help'] b { background: linear-gradient(0deg, var(--lamp) 58%, transparent 0), repeating-linear-gradient(0deg, var(--lamp) 0 2px, transparent 2px 5px); }
+.setpic [data-bar='hold'] b { width: 104px; height: 8px; transform-origin: 0 50%; animation-name: growX; animation-duration: .9s; }
+.setpic [data-bar='slow'] b { width: 24px; border-radius: 0; clip-path: polygon(0 0, 18% 0, 100% 100%, 0 100%); }
+:where(.in .beyond, .fold[open]:not(.closing)) .setpic b { animation: growY .38s var(--out) calc(var(--k) * 38ms + .1s) backwards; }
+.set.more .n::after { content: '+'; color: var(--lamp); }
+.beyond { margin-top: 16px; padding: 16px 16px 14px; border-radius: 16px; background: var(--s2); }
+.beyond h3 { margin: 0 0 14px; color: var(--lamp); font-size: 16px; font-weight: 600; line-height: 1.3; }
+.beyond .checks, .way .checks { margin-top: 10px; }
+.beyond .checks li, .way .checks li { padding-block: 6px; font-size: 15px; }
+.beyond .checks li::before, .way .checks li::before { top: 4px; font-size: 19px; }
+.beyond .hint { margin-top: 8px; font-size: 13.5px; }
+.way .hint { margin-top: 10px; }
+.way .small { margin-top: 14px; }
+.way > div { padding-top: 6px; }
 .how { margin-top: 12px; border-top: 1px solid var(--line); }
 .how > summary { display: flex; align-items: center; justify-content: space-between; min-height: 54px; }
 .how > summary b { font-size: 15px; }
@@ -464,7 +488,7 @@ body:not([data-view='session']) .rest { bottom: calc(60px + var(--safe-b)); padd
 .fuse::after { content: ''; position: absolute; inset: 0; background: var(--tx); transform: scaleX(var(--p, 1)); transform-origin: 0 50%; transition: transform .3s linear, background-color .3s; }
 .rest-row { display: flex; align-items: center; gap: 9px; }
 .rest-row > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.rest-row small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rest-row small { line-height: 1.3; text-wrap: balance; }
 .rest-row b { align-self: flex-start; font-size: 46px; font-weight: 620; line-height: 1.05; transform-origin: 0 60%; }
 .rest.last b { color: var(--lamp); }
 .rest.last .fuse::after { background: var(--lamp); }
@@ -830,6 +854,7 @@ body.opening #app * { animation-play-state: paused; }
 [data-in].in { animation: up .85s var(--out) var(--d, 0ms) backwards; }
 /* back on a screen already seen, or carried there by its photo: nothing plays twice */
 .calm [data-in] { opacity: 1; }
+.calm .setpic span b { animation: none; }
 .calm :is([data-in], .slats b, .w > span, .over, .sub, .facts, .cta, .top > div, .ride, .shelf .tile, .day-in), .calm .hero .ph img, .calm .in :is(.lane .ph, .rise i b, .up li > i, .climb b, .day i, .ladders b, .vol .val, .vol .band) { animation: none; }
 .calm .in :is(.climb, .up)::before, .calm .in :is(.climb, .up)::after, .calm .rung.in::after, .calm .points li.in::before { animation: none; }
 :is(.lent, .wiped) .slats { display: none; }

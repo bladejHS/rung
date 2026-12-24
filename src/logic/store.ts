@@ -14,6 +14,8 @@ export interface State {
   /** The Monday the first block started. */
   start: string;
   swaps: Record<string, string>;
+  /** The technique the user wants on the last set of an exercise, by its id; "none" keeps the set plain. */
+  techniques: Record<string, string>;
   logs: Record<string, SessionLog>;
   sleep: Record<string, number>;
   /** Minutes of cardio done, by day. */
@@ -32,7 +34,7 @@ export interface State {
 
 export const KEY = 'rung:v1';
 
-export const emptyState = (): State => ({ v: 1, profile: null, start: '', swaps: {}, logs: {}, sleep: {}, cardio: {}, signs: {}, read: [], photoDates: [], backedUp: '', early: null, book: null, auto: freshAuto() });
+export const emptyState = (): State => ({ v: 1, profile: null, start: '', swaps: {}, techniques: {}, logs: {}, sleep: {}, cardio: {}, signs: {}, read: [], photoDates: [], backedUp: '', early: null, book: null, auto: freshAuto() });
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -129,7 +131,7 @@ export function parseState(raw: unknown): State {
   // an older save kept weigh-ins: the last one is the body weight now
   const kg = Object.entries(numMap(raw['weights'])).sort(([a], [b]) => a.localeCompare(b)).at(-1)?.[1];
   return {
-    v: 1, profile: profile && kg ? { ...profile, weightKg: kg } : profile, start: str(raw['start']), swaps: strMap(raw['swaps']), logs: parseLogs(raw['logs']),
+    v: 1, profile: profile && kg ? { ...profile, weightKg: kg } : profile, start: str(raw['start']), swaps: strMap(raw['swaps']), techniques: strMap(raw['techniques']), logs: parseLogs(raw['logs']),
     sleep: numMap(raw['sleep']), cardio: numMap(raw['cardio']), signs: parseSigns(raw['signs']),
     read: strList(raw['read']), photoDates: strList(raw['photoDates']), backedUp: str(raw['backedUp']), early: parseEarly(raw['early']), book, auto: parseAuto(raw['auto'], book),
   };

@@ -4,6 +4,7 @@
 import { EXERCISES, exerciseById, MUSCLE_NAMES, MUSCLES, type Exercise, type Pattern } from '../data/exercises.ts';
 import { usable } from '../logic/generator.ts';
 import { bestE1rm, e1rm, historyOf, maxTests, PCT_TABLE, type TestStep } from '../logic/progress.ts';
+import { techniqueSection } from './advanced.ts';
 import { bookChecklist, chapterLink } from './book.ts';
 import { CHEVRON, count, esc, hero, n1, parseNum, program, rungs, state } from './core.ts';
 import { haptic, still, watch } from './motion.ts';
@@ -122,6 +123,7 @@ export function exerciseHtml(id: string): string {
   return `${hero(photoOf(e), e.name, esc(musclesOf(e)))}
   <div class="pad">
     ${bookChecklist(e.id, tempo) || `<section class="sect" data-in><h2>Lista de verificare</h2><ol class="checks">${e.cues.map((c) => `<li>${esc(c)}</li>`).join('')}</ol>${tempo}</section>`}
+    ${techniqueSection(e)}
     ${best ? `<section class="sect" data-in><h2>Cu cât lucrezi</h2><p class="hint">Din ultima ta sesiune: maximul estimat e ${n1(best)} kg. Procentele sunt pentru exercițiile mari; la izolare contează repetările și RPE-ul.</p>${pctTable(best)}</section>` : ''}
     ${subs.length ? `<section class="sect" data-in><h2>Același tipar</h2>${subs.map((x) => `<a class="item" href="#/ex/${x.id}"><span class="txt"><b>${esc(x.name)}</b><small>${esc(x.cues[0] ?? '')}</small></span></a>`).join('')}</section>` : ''}
   </div>`;

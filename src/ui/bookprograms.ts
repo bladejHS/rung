@@ -1,17 +1,18 @@
 /* The twenty programs of chapter 15: the list with its filters, each program with its printed tables, and following one. */
+import { TECHNIQUES } from '../data/techniques.ts';
 import type { BookDay, BookProgram, BookRow } from '../logic/book.ts';
 import { follow } from '../logic/autopilot.ts';
-import { bookWeekdays, choices, dayName, goalName, isShort, levelName, programByNumber, recommend, show, slotOf, splitName } from '../logic/bookprogram.ts';
-import { TECHNIQUE_NAMES } from '../logic/generator.ts';
+import { bookWeekdays, choices, dayName, goalName, isShort, levelName, programByNumber, recommend, show, slotOf, splitName, TECH } from '../logic/bookprogram.ts';
 import { lockHtml, onward } from './book.ts';
 import { CHEVRON, commit, DAY_SHORT, esc, go, hero, library, render, state, toast, today } from './core.ts';
 import { haptic } from './motion.ts';
 import { effort } from './program.ts';
 
-const TECH: Record<string, { ro: string; en: string }> = {
-  LP: { ro: TECHNIQUE_NAMES.lengthened.name, en: 'Lengthened Partials (Extended Set)' }, DS: { ro: TECHNIQUE_NAMES.drop.name, en: 'Dropset' },
-  MR: { ro: TECHNIQUE_NAMES.myo.name, en: 'Myo-Reps' }, CR: { ro: TECHNIQUE_NAMES.cheat.name, en: 'Cheat Reps' },
-};
+/** The technique of a row: its name in the app, and as printed. */
+function techOf(r: BookRow): { ro: string; en: string } | null {
+  const t = TECH[r.tech];
+  return t ? { ro: TECHNIQUES[t].name.toLowerCase(), en: t === 'lengthened' ? 'Lengthened Partials (Extended Set)' : TECHNIQUES[t].en } : null;
+}
 
 const filter = { days: 0, level: '', short: '' };
 
@@ -56,7 +57,7 @@ export function setFilter(value: string): void {
 
 function printedTable(d: BookDay): string {
   const head = ['Exercise', 'Last Set Intensity Technique', 'Warm-Up Sets', 'Working Sets', 'Reps', 'Early Set RPE', 'Last Set RPE', 'Rest', 'Substitution Option 1', 'Substitution Option 2', 'Time Estimate'];
-  const row = (r: BookRow) => [r.ss ? `Superset ${r.ss}: ${r.en}` : r.en, TECH[r.tech]?.en ?? '', r.wu, String(r.ws), r.reps, r.early, r.last, r.rest, r.printed ?? r.s1, r.s2, r.time ? `${r.time} min` : '']
+  const row = (r: BookRow) => [r.ss ? `Superset ${r.ss}: ${r.en}` : r.en, techOf(r)?.en ?? '', r.wu, String(r.ws), r.reps, r.early, r.last, r.rest, r.printed ?? r.s1, r.s2, r.time ? `${r.time} min` : '']
     .map((x) => `<td>${esc(show(x))}</td>`).join('');
   return `<details class="fold orig"><summary><b>Tabelul original, în engleză</b>${CHEVRON}</summary><div class="tbl"><div class="scroll"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${d.rows.map((r) => `<tr>${row(r)}</tr>`).join('')}</tbody></table></div></div></details>`;
 }
@@ -69,7 +70,7 @@ function dayHtml(b: BookProgram, d: BookDay, i: number): string {
     const m = mine[j];
     return `<li class="brow ${r.ss ? 'ss' : ''}"><a href="#/ex/${r.id}"><b>${esc(r.en)}</b>${r.ss ? `<small>Superset ${r.ss}</small>` : ''}</a>
       <span class="rx"><b>${r.ws} × ${show(r.reps)}</b><span>${effort(show(r.early), show(r.last), r.ws)}</span><span>pauză ${show(r.rest)}</span></span>
-      <p class="hint">Încălzire: ${show(r.wu)} ${r.wu === '1' ? 'serie' : 'serii'}. Înlocuiri: ${esc(r.s1)} sau ${esc(r.s2)}.${r.tech ? ` Pe ultima serie: ${esc((TECH[r.tech]?.ro ?? r.tech).toLowerCase())}.` : ''}</p>
+      <p class="hint">Încălzire: ${show(r.wu)} ${r.wu === '1' ? 'serie' : 'serii'}. Înlocuiri: ${esc(r.s1)} sau ${esc(r.s2)}.${r.tech ? ` Pe ultima serie: ${esc(techOf(r)?.ro ?? r.tech)}.` : ''}</p>
       ${r.printed ? `<p class="hint">În carte, la prima înlocuire e tipărit „${esc(r.printed)}”, o greșeală de tipar: grupa de mușchi e alta.</p>` : ''}
       ${m?.skip ? `<p class="mine">La tine: ${esc(m.swapped)}</p>` : m?.swapped ? `<p class="mine">La tine: ${esc(m.e.name)} (${esc(m.swapped)})</p>` : ''}</li>`;
   }).join('');
@@ -90,7 +91,7 @@ export function bookProgramHtml(arg: string): string {
       : `<button class="primary wide" data-in data-follow="${b.n}">Urmează programul</button>${state.auto.program ? '<p class="hint" data-in>Aplicația a ales alt program, după răspunsurile tale. Dacă îl pornești pe acesta, rămâi pe el până îi dai voie să aleagă din nou.</p>' : ''}`}
     <details class="fold" data-in><summary><b>Cum se citește</b>${CHEVRON}</summary><ul class="bpoints">
       <li>RPE spune cât de greu e: la 8 mai ai două repetări în tine, la 10 niciuna. Primul număr e pentru toate seriile în afară de ultima.</li>
-      <li>Tehnica scrisă la un exercițiu se face doar pe ultima serie.</li>
+      <li>Tehnica scrisă la un exercițiu se face doar pe ultima serie. Pașii sunt în fișa exercițiului și la <a class="link" href="#/rung/advanced">treapta 9</a>.</li>
       <li>La un superset alternezi exercițiile cu același număr, cu pauza din tabel.</li>
       <li>Înainte de fiecare zi: 5 minute de cardio ușor și întinderi dinamice.</li>
       <li>Progresul: în fiecare săptămână adaugi o repetare sau puțină greutate, în intervalul scris.</li></ul></details>

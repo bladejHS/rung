@@ -4,11 +4,20 @@ import { byMuscle, EXERCISES, exerciseById, MUSCLE_NAMES, MUSCLES, type Exercise
 import type { BookDay, BookPack, BookProgram, BookRow } from './book.ts';
 import { mainMuscle, tooHeavy, volumeTargets, weeklyVolume, whyNot, type PlannedExercise, type Program, type SessionPlan } from './generator.ts';
 import type { Profile } from './profile.ts';
+import { ownTechnique } from './techniques.ts';
 
 /** Chapter 13: a lighter week every 4–12 weeks; the author takes his at about 8. */
 export const BOOK_BLOCK = 8;
 
-const TECH: Record<string, Technique> = { LP: 'lengthened', DS: 'drop', MR: 'myo', CR: 'cheat' };
+/** The codes of the "Last Set Intensity Technique" column. */
+export const TECH: Record<string, Technique> = { LP: 'lengthened', DS: 'drop', MR: 'myo', CR: 'cheat' };
+
+/** The printed technique; an exercise that took the printed one's place keeps it only if it suits it, else gets its own. */
+function technique(r: BookRow, e: Exercise, p: Profile): Technique | null {
+  const printed = TECH[r.tech];
+  if (!printed) return null;
+  return e.id === r.id || e.techniques.includes(printed) ? printed : ownTechnique(e, p.level);
+}
 
 export const isShort = (b: BookProgram) => b.goal.startsWith('Time-limited');
 
@@ -104,7 +113,7 @@ function planned(r: BookRow, c: Choice, slotKey: string, first: boolean, p: Prof
   const repsText = c.e.timed && !timedRow ? '15–60 s' : timedRow && !c.e.timed ? '10–15' : show(r.reps);
   return {
     slotKey, exerciseId: c.e.id, role: c.e.tier, sets: r.ws, reps, earlyRpe: middle(r.early), lastRpe: middle(r.last), rest: restMinutes(r.rest),
-    warmups: first ? wu[1] : wu[0], technique: TECH[r.tech] ?? null, superset: r.ss || null,
+    warmups: first ? wu[1] : wu[0], technique: technique(r, c.e, p), superset: r.ss || null,
     subs: options(r, p).map((o) => o.e.id).filter((id) => id !== c.e.id).slice(0, 2),
     book: { warmups: show(r.wu), reps: repsText, early: show(r.early), last: show(r.last), rest: show(r.rest), time: show(r.time), swapped: c.swapped },
   };

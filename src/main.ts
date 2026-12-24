@@ -11,6 +11,7 @@ import { dimmerText, exerciseHtml, maxSubmit, runPillar, techniqueHtml } from '.
 import { markPhotos, progressHtml } from './ui/progress.ts';
 import { hoursText, markSign, recoveryHtml, recoverySubmit, togglePain, toggleSign } from './ui/recovery.ts';
 import { chapterHtml, chaptersHtml, hitsHtml, markSection, refreshBook, scrollToSection, submitUnlock } from './ui/book.ts';
+import { pickTechnique } from './ui/advanced.ts';
 import { bookProgramHtml, followSheet, programsHtml, setFilter, submitFollow } from './ui/bookprograms.ts';
 import { cloudAction, cloudInit } from './ui/cloud.ts';
 import { letPilotPick, pilot, pilotHtml, undo } from './ui/pilot.ts';
@@ -156,7 +157,7 @@ document.addEventListener('click', (ev) => {
   if (box instanceof HTMLDetailsElement) { ev.preventDefault(); fold(box); return; }
   const link = t.closest<HTMLAnchorElement>('a[data-carry]');
   if (link) lent = link.getAttribute('href') !== location.hash && carry(link);
-  const el = t.closest<HTMLElement>('[data-back],[data-more],[data-close],[data-day],[data-swap],[data-pick],[data-pillar],[data-photo],[data-rest],[data-rate],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud],[data-part]');
+  const el = t.closest<HTMLElement>('[data-back],[data-more],[data-close],[data-day],[data-swap],[data-pick],[data-tech],[data-pillar],[data-photo],[data-rest],[data-rate],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud],[data-part]');
   if (!el) return;
   const d = el.dataset;
   if (d['back'] != null) { back(); return; }
@@ -179,6 +180,7 @@ document.addEventListener('click', (ev) => {
   if (d['day'] != null) { pickDay(Number(d['day'])); return; }
   if (d['swap']) { openSheet(swapSheet(d['swap'])); return; }
   if (d['pick'] != null) { pickSwap(d['pick']); return; }
+  if (d['tech']) { pickTechnique(d['tech']); return; }
   if (d['follow']) { openSheet(followSheet(d['follow'])); return; }
   if (d['letpick'] != null) { letPilotPick(); return; }
   if (d['undo']) { undo(d['undo']); return; }

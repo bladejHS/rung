@@ -8,6 +8,7 @@ import { addDays, dateRo, daysBetween, mondayOf } from '../logic/dates.ts';
 import { blockStart, generate, weekOf, type Program, type WeekPlan } from '../logic/generator.ts';
 import type { Profile } from '../logic/profile.ts';
 import { load, save, type State } from '../logic/store.ts';
+import { withChosen } from '../logic/techniques.ts';
 import { planWeek, worked, type DayPlan } from '../logic/week.ts';
 
 export const state: State = load();
@@ -20,18 +21,19 @@ export const followed = (): BookProgram | null => (library.pack && state.book ? 
 
 let cached: { sig: string; program: Program } | null = null;
 
-/** The program these answers give, with the saved swaps and the autopilot's sets: also used to show what a changed answer
- *  does. While the app picks the program, the weekdays of the questionnaire rule. */
+/** The program these answers give, with the saved swaps, the chosen techniques and the autopilot's sets: also used to show
+ *  what a changed answer does. While the app picks the program, the weekdays of the questionnaire rule. */
 export function programFor(profile: Profile): Program {
   const book = followed();
   const days = state.auto.program && book?.days.length === profile.weekdays.length ? profile.weekdays : state.book?.weekdays ?? [];
-  return withShifts(book ? fromBook(book, profile, state.swaps, days) : generate(profile, state.swaps), state.auto.sets, today());
+  return withShifts(withChosen(book ? fromBook(book, profile, state.swaps, days) : generate(profile, state.swaps), state.techniques), state.auto.sets, today());
 }
 
-/** The program, rebuilt only when the answers, the swaps, the autopilot's sets, the book program or the day change. */
+/** The program, rebuilt only when the answers, the swaps, the techniques, the autopilot's sets, the book program or the day
+ *  change. */
 export function program(): Program | null {
   if (!state.profile) return null;
-  const sig = JSON.stringify([state.profile, state.swaps, state.book, state.auto.program, state.auto.sets, today(), followed() ? library.pack?.built : '']);
+  const sig = JSON.stringify([state.profile, state.swaps, state.techniques, state.book, state.auto.program, state.auto.sets, today(), followed() ? library.pack?.built : '']);
   if (!cached || cached.sig !== sig) cached = { sig, program: programFor(state.profile) };
   return cached.program;
 }

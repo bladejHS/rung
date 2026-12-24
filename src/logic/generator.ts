@@ -5,6 +5,7 @@
 import { byMuscle, EXERCISES, exerciseById, MUSCLES, type Equipment, type Exercise, type Muscle, type Technique } from '../data/exercises.ts';
 import { addDays } from './dates.ts';
 import { PAIN_NAMES, type Goal, type Level, type Pain, type Profile } from './profile.ts';
+import { ownTechnique } from './techniques.ts';
 
 export type Role = 'primary' | 'secondary' | 'isolation';
 
@@ -340,16 +341,15 @@ export function generate(p: Profile, swaps: Record<string, string> = {}): Progra
     ss.minutes = sessionMinutes(ss.exercises);
   }
 
-  // rung 9: from the intermediate level, the last one or two isolation exercises get a technique on their last set
-  if (p.level !== 'beginner') {
-    const allowed: Technique[] = p.level === 'advanced' ? ['lengthened', 'drop', 'myo', 'stretch'] : ['lengthened', 'drop', 'stretch'];
-    for (const ss of sessions) {
-      const iso = ss.exercises.filter((x) => x.role === 'isolation').slice(-2);
-      for (const x of iso) {
-        const e = exerciseById(x.exerciseId);
-        x.technique = e?.techniques.find((t) => allowed.includes(t)) ?? null;
-      }
-    }
+  // rung 9: two isolation exercises a day at most, the weak points first, as the programs of chapter 15 do it; each is the
+  // day's last one for its muscle, so nothing after it pays for the reps past failure
+  for (const ss of sessions) {
+    const lastFor = (x: PlannedExercise) => ss.exercises.filter((y) => mainMuscle(y) === mainMuscle(x)).at(-1) === x;
+    const picks = ss.exercises.filter((x) => x.role === 'isolation' && lastFor(x)).flatMap((x) => {
+      const e = exerciseById(x.exerciseId), t = e ? ownTechnique(e, p.level) : null;
+      return t ? [{ x, t }] : [];
+    });
+    for (const { x, t } of picks.slice(0, 2)) x.technique = t;
   }
 
   const vol = weeklyVolume(sessions);
@@ -396,14 +396,6 @@ export function forWeek(x: PlannedExercise, w: WeekPlan, blockWeeks: number): Pl
   if (w.week === blockWeeks - 1 && x.role === 'isolation') return { ...x, lastRpe: 10 };
   return x;
 }
-
-export const TECHNIQUE_NAMES: Record<Technique, { name: string; how: string }> = {
-  lengthened: { name: 'Parțiale în întindere', how: 'După ultima repetare completă, mai faci repetări pe jumătatea de jos, în întindere, până nu mai merg.' },
-  drop: { name: 'Dropset', how: 'La eșec, scazi greutatea cu 20–30% și mai faci 3–5 repetări.' },
-  myo: { name: 'Myo-reps', how: 'Până la eșec, 3–4 secunde pauză, 4 repetări; repeți până nu mai ies 4.' },
-  stretch: { name: 'Întindere cu greutate', how: 'După ultima repetare ții 10–20 de secunde în poziția de întindere.' },
-  cheat: { name: 'Repetări trișate', how: 'După ultima repetare curată mai faci câteva cu un elan mic. Coborârea rămâne controlată.' },
-};
 
 /** Specific warm-up sets for a working weight (rung 1, Sustainability chapter). */
 export function warmupSets(workKg: number, count: number, step = 2.5): { kg: number; reps: string }[] {

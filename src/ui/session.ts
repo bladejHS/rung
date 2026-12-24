@@ -3,12 +3,14 @@
    exercise is done it folds and the next opens. Everything is saved as it is typed, and after the last set the session
    closes itself. */
 import { exerciseById, type Exercise } from '../data/exercises.ts';
+import { TECHNIQUES } from '../data/techniques.ts';
 import { many } from '../logic/autopilot.ts';
 import { daysBetween } from '../logic/dates.ts';
-import { forWeek, sessionTime, TECHNIQUE_NAMES, warmupSets, type PlannedExercise, type WeekPlan } from '../logic/generator.ts';
+import { forWeek, sessionTime, warmupSets, type PlannedExercise, type WeekPlan } from '../logic/generator.ts';
 import type { Profile } from '../logic/profile.ts';
 import { correctSet, easeOff, lastDone, loadOf, recordsIn, suggestNext, type Done, type SetLog, type Suggestion } from '../logic/progress.ts';
 import type { SessionLog } from '../logic/store.ts';
+import { beyondHtml, dropNow, suitsHtml } from './advanced.ts';
 import { CHEVRON, commit, count, currentWeek, dateRo, esc, go, hero, heroPhoto, n1, parseNum, program, range, state, SWAP, TICK, toast, today, weekPlan, words } from './core.ts';
 import { dayOf, doneIn, logKey } from './home.ts';
 import { fold, haptic, still, watch } from './motion.ts';
@@ -60,12 +62,13 @@ function spec(x: PlannedExercise, e: Exercise): string {
 const inShort = (x: PlannedExercise, e: Exercise) => `${x.sets} × ${x.book ? x.book.reps : `${range(x.reps)}${e.timed ? ' s' : ''}`}`;
 
 /** The steps that keep the set honest, folded until they are needed. */
-function howTo(x: PlannedExercise, e: Exercise): string {
+function howTo(x: PlannedExercise, e: Exercise, light: boolean): string {
   return `<details class="how"><summary><b>Cum se face</b>${CHEVRON}</summary><div class="how-in">
     ${x.role === 'primary' ? '<a class="brace" href="#/technique">Înainte de fiecare serie: umeri, șolduri, inspiri, încordezi.</a>' : ''}
     ${e.focus ? `<p class="focus">${esc(e.focus)}</p>` : ''}
     <ul class="bpoints">${e.cues.map((c) => `<li>${esc(c)}</li>`).join('')}${e.timed ? '' : '<li>Coborâre controlată, 1–3 secunde.</li>'}</ul>
     ${x.book ? `<p class="hint">În carte: ${x.book.warmups} serii de încălzire${x.book.time ? `, cam ${x.book.time} minute pentru tot exercițiul` : ''}.</p>` : ''}
+    ${x.technique || light ? '' : suitsHtml(e)}
     <div class="btns"><a class="ghost small" href="#/ex/${e.id}">Fișa exercițiului</a>${x.subs.length ? `<button class="ghost small" data-swap="${x.slotKey}">${SWAP}Schimbă exercițiul</button>` : ''}</div></div></details>`;
 }
 
@@ -87,7 +90,7 @@ function exerciseCard({ x, usual, i, open, partners, place }: Row, log: SessionL
   const rows = Array.from({ length: x.sets }, (_, j) => {
     const s = logged[j], on = !!s && s.reps > 0;
     const target = j === x.sets - 1 ? x.lastRpe : x.earlyRpe;
-    return `<div class="set ${on ? 'done' : ''}" data-ex="${e.id}" data-i="${j}" data-rpe="${target}">
+    return `<div class="set ${on ? 'done' : ''} ${x.technique && j === x.sets - 1 ? 'more' : ''}" data-ex="${e.id}" data-i="${j}" data-rpe="${target}">
       <span class="n">${j + 1}</span>
       <input inputmode="decimal" name="kg" autocomplete="off" placeholder="${sug.kg != null ? n1(sug.kg) : 'kg'}" value="${s && s.kg ? n1(s.kg) : ''}" aria-label="${e.assisted ? 'Kilograme de ajutor' : 'Kilograme'}, seria ${j + 1}">
       <input inputmode="numeric" name="reps" autocomplete="off" placeholder="${esc(sug.reps)}" value="${s && s.reps ? s.reps : ''}" aria-label="${e.timed ? 'Secunde' : 'Repetări'}, seria ${j + 1}">
@@ -96,7 +99,7 @@ function exerciseCard({ x, usual, i, open, partners, place }: Row, log: SessionL
   }).join('');
   const done = logged.filter((s) => s.reps > 0), full = done.length >= x.sets;
   const easy = ramps.length ? ramps.map((r, j) => `<i>${n1(r.kg)}${j ? '' : ` ${kgName}`} × ${r.reps}</i>`).join('') : x.warmups > 0 ? `<i>${x.warmups} ${x.warmups === 1 ? 'serie ușoară' : 'serii, la 45–85% din greutatea de lucru'}</i>` : '';
-  return `<details class="exc ${full ? 'full' : ''} ${place}" id="ex-${e.id}" data-key="${x.slotKey}|${e.id}" data-in ${x.superset ? `data-ss="${esc(x.superset)}"` : ''} data-short="${esc(inShort(x, e))}" ${open ? 'open' : ''}>
+  return `<details class="exc ${full ? 'full' : ''} ${place}" id="ex-${e.id}" data-key="${x.slotKey}|${e.id}" data-in ${x.superset ? `data-ss="${esc(x.superset)}"` : ''} data-short="${esc(inShort(x, e))}" ${x.technique ? `data-then="${esc(TECHNIQUES[x.technique].name.toLowerCase())}"` : ''} ${open ? 'open' : ''}>
     <summary><span class="no"><b>${i + 1}</b>${TICK}</span><span class="txt"><b>${esc(e.name)}</b><small data-sum>${esc(done.length ? setsText(done, unit, kgName) : inShort(x, e))}</small></span>${CHEVRON}</summary>
     <div class="exc-in">
       <dl class="spec">${spec(x, e)}</dl>
@@ -107,8 +110,8 @@ function exerciseCard({ x, usual, i, open, partners, place }: Row, log: SessionL
       ${easy ? `<div class="ramps"><span>Încălzire</span>${easy}</div>` : ''}
       <div class="sets"><div class="set head"><span></span><span>${kgName}</span><span>${e.timed ? 'secunde' : 'repetări'}</span><span>RPE</span><span></span></div>${rows}</div>
       <p class="fix" data-fix aria-live="polite" hidden></p>
-      ${x.technique ? `<p class="tech"><b>Pe ultima serie, ${esc(TECHNIQUE_NAMES[x.technique].name.toLowerCase())}.</b> ${esc(TECHNIQUE_NAMES[x.technique].how)}</p>` : ''}
-      ${howTo(x, e)}
+      ${beyondHtml(x, e, logged[x.sets - 1]?.kg || sug.kg || 0)}
+      ${howTo(x, e, w.deload)}
     </div></details>`;
 }
 
@@ -202,12 +205,13 @@ function paintTimer(): void {
   }
 }
 
-function startRest(sec: number, next: string, ask: boolean): void {
+function startRest(sec: number, next: string, ask: string): void {
   total = sec; ends = Date.now() + sec * 1000;
-  const el = document.getElementById('rest'), line = el?.querySelector('[data-next]');
+  const el = document.getElementById('rest'), line = el?.querySelector('[data-next]'), question = el?.querySelector('[data-ask]');
   el?.classList.remove('end', 'said');
   el?.classList.toggle('quiet', !ask);
   if (line) line.textContent = next;
+  if (question && ask) question.textContent = ask;
   window.clearInterval(timer);
   timer = window.setInterval(paintTimer, 250);
   paintTimer();
@@ -265,8 +269,15 @@ function setAfter(card: HTMLElement, root: HTMLElement): HTMLElement | undefined
 function sayNext(from: HTMLElement, row: HTMLElement | undefined): string {
   if (!row) return 'Asta a fost ultima serie';
   const val = (n: string) => { const i = row.querySelector<HTMLInputElement>(`[name="${n}"]`); return i?.value || i?.placeholder || ''; };
-  const kg = val('kg'), what = `${/\d/.test(kg) ? `${kg} kg × ` : ''}${val('reps')}`;
-  return row.closest('.exc') === from ? `Urmează seria ${Number(row.dataset['i'] ?? 0) + 1}: ${what}` : `Urmează ${exerciseById(row.dataset['ex'] ?? '')?.name ?? ''}`;
+  const kg = val('kg'), what = `${/\d/.test(kg) ? `${kg}\u00a0kg\u00a0×\u00a0` : ''}${val('reps')}`;
+  const card = row.closest<HTMLElement>('.exc'), then = row.classList.contains('more') ? `, apoi ${card?.dataset['then'] ?? ''}` : '';
+  return card === from ? `Urmează seria ${Number(row.dataset['i'] ?? 0) + 1}: ${what}${then}` : `Urmează ${exerciseById(row.dataset['ex'] ?? '')?.name ?? ''}`;
+}
+
+/** The lighter weight of a dropset follows the weight written for the last set. */
+function paintDrop(card: HTMLElement): void {
+  const out = card.querySelector('[data-drop]'), row = card.querySelector<HTMLElement>('.set.more'), input = row?.querySelector<HTMLInputElement>('[name="kg"]'), e = exerciseById(row?.dataset['ex'] ?? '');
+  if (out && input && e) out.textContent = dropNow(e, parseNum(input.value || input.placeholder));
 }
 
 /** The end of a session: what was done, what was beaten, and what comes next. */
@@ -347,7 +358,7 @@ export function sessionBind(id: string, dateArg?: string): void {
     const said = correctNext(row);
     commit();
     const card = row.closest<HTMLElement>('.exc');
-    if (card) paint(card);
+    if (card) { paint(card); paintDrop(card); }
     return said;
   };
 
@@ -405,7 +416,9 @@ export function sessionBind(id: string, dateArg?: string): void {
         if (line) line.textContent = sayNext(card, setAfter(card, root));
         return said;
       };
-      startRest(Number(tick.dataset['tick'] ?? 90), sayNext(card, next), !select?.value && !exerciseById(row.dataset['ex'] ?? '')?.timed);
+      // past the last full rep nothing is left by design: the answer is about the set before the technique
+      const question = row.classList.contains('more') ? 'Înainte de tehnică, câte repetări mai puteai face?' : 'Câte repetări mai puteai face?';
+      startRest(Number(tick.dataset['tick'] ?? 90), sayNext(card, next), select?.value || exerciseById(row.dataset['ex'] ?? '')?.timed ? '' : question);
       moveOn(card, next);
       return;
     }

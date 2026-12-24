@@ -2,10 +2,11 @@
    cardio (ui/cardio.ts); and the block, with everything that shapes it: its weeks, the volume against Table 8.1, what the
    autopilot changed and where the program comes from. Each part has its own address. Also the swap sheet. */
 import { exerciseById, MUSCLE_NAMES, MUSCLES, type Exercise } from '../data/exercises.ts';
+import { TECHNIQUES } from '../data/techniques.ts';
 import { many } from '../logic/autopilot.ts';
 import type { CardioDay } from '../logic/cardio.ts';
 import { addDays, mondayOf, weekdayOf } from '../logic/dates.ts';
-import { TECHNIQUE_NAMES, forWeek, sessionTime, whyNot, type PlannedExercise, type Program, type SessionPlan, type WeekPlan } from '../logic/generator.ts';
+import { forWeek, sessionTime, whyNot, type PlannedExercise, type Program, type SessionPlan, type WeekPlan } from '../logic/generator.ts';
 import type { DayPlan } from '../logic/week.ts';
 import { chapterLink } from './book.ts';
 import { cardioName, cardioPart, cardioRow, cardioTick, minuteRungs } from './cardio.ts';
@@ -31,7 +32,7 @@ export const supersetName = (x: PlannedExercise) => (x.superset ? (/^\d$/.test(x
 export function exerciseLine(x: PlannedExercise, i: number): string {
   const e = exerciseById(x.exerciseId);
   if (!e) return '';
-  const notes = [x.superset ? supersetName(x) : '', x.shift ? shiftText(x) : '', x.technique ? `${TECHNIQUE_NAMES[x.technique].name} pe ultima serie` : '', x.book?.swapped ? `schimbat: ${x.book.swapped}` : ''].filter(Boolean);
+  const notes = [x.superset ? supersetName(x) : '', x.shift ? shiftText(x) : '', x.technique ? `${TECHNIQUES[x.technique].name} pe ultima serie` : '', x.book?.swapped ? `schimbat: ${x.book.swapped}` : ''].filter(Boolean);
   return `<li class="ex ${x.superset ? 'ss' : ''}" style="--i:${i}"><a href="#/ex/${e.id}"><b>${esc(e.name)}${x.role === 'primary' ? ' <em>principal</em>' : ''}</b>${numbers(x)}${notes.map((n) => `<small class="note">${esc(n.charAt(0).toUpperCase() + n.slice(1))}</small>`).join('')}</a>
     ${x.subs.length ? `<button class="round" data-swap="${x.slotKey}" aria-label="Schimbă ${esc(e.name)}">${SWAP}</button>` : ''}</li>`;
 }

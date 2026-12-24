@@ -1,6 +1,7 @@
 /* Scara: a real ladder, climbed from the ground up. Ten rungs between two rails; a rung is solid once it is read. Each
    opens on its own screen with the principles and what the app does with them. */
 import { ALL_STEPS, RAILS, RUNGS, type Rung } from '../data/ladder.ts';
+import { techniquesHtml } from './advanced.ts';
 import { chapterLink, onward } from './book.ts';
 import { commit, esc, hero, picture, rungs, state, TICK } from './core.ts';
 
@@ -29,6 +30,7 @@ export function rungHtml(id: string): string {
   return `${hero(r.photo, r.title, `${esc(r.line)}${r.n ? rungs(RUNGS.length, r.n) : ''}`, r.n ? `Treapta ${r.n} din ${RUNGS.length}` : 'Balustradă')}
   <div class="pad">
     <ul class="points">${r.points.map((p) => `<li data-in>${esc(p)}</li>`).join('')}</ul>
+    ${r.id === 'advanced' ? techniquesHtml() : ''}
     <section class="plate does" data-in><h2>Ce face aplicația pentru tine</h2><p>${esc(r.app)}</p></section>
     ${chapterLink(chapterOf(r), 'Capitolul întreg, punct cu punct')}
     ${next ? onward(`#/rung/${next.id}`, next.photo, `Urmează ${next.n ? `treapta ${next.n}` : 'a doua balustradă'}`, next.title) : '<a class="primary wide" data-in href="#/ladder">Ai urcat toată scara</a>'}
