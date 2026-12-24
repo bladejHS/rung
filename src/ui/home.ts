@@ -1,5 +1,5 @@
-/* Azi: a poster of what to do today, the week with a day to look into, the block as a ladder, what the autopilot changed,
-   a page from the book, and the way into the other sections. */
+/* Azi: a poster of what to do today, the review of the day once it is done, the week with a day to look into, the block as a
+   ladder, what the autopilot changed, a page from the book, and the way into the other sections. */
 import { exerciseById } from '../data/exercises.ts';
 import { ALL_STEPS, RUNGS } from '../data/ladder.ts';
 import { many } from '../logic/autopilot.ts';
@@ -11,6 +11,7 @@ import type { SessionLog } from '../logic/store.ts';
 import type { DayPlan } from '../logic/week.ts';
 import { cardioButton, cardioName, cardioRow, minuteRungs } from './cardio.ts';
 import { cardioWeek, commit, count, currentWeek, DAY_NAMES, DAY_SHORT, dateRo, esc, heroPhoto, library, picture, program, render, state, toast, today, weekPlan, weeksGone, words } from './core.ts';
+import { dayRow, reviewCard, reviewDue } from './dayreview.ts';
 import { haptic } from './motion.ts';
 import { pilotCard } from './pilot.ts';
 
@@ -87,7 +88,8 @@ function stage(prog: Program, plan: DayPlan[], cardio: CardioDay[]): string {
   } else {
     body = poster('Azi', 'Zi liberă', 'Mușchiul se reface între antrenamente.', state.sleep[today()] == null ? '<a class="ghost wide cta" href="#/recovery" data-carry>Notează somnul de azi-noapte</a>' : '');
   }
-  return `<header class="hero stage">${heroPhoto(img)}<div class="hero-in"><div class="top"><div><p class="date">${esc(new Date().toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
+  // the day is over: the poster makes room for what came of it
+  return `<header class="hero stage ${reviewDue() ? 'short' : ''}">${heroPhoto(img)}<div class="hero-in"><div class="top"><div><p class="date">${esc(new Date().toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
       <h1>${hello}${p?.name ? `, ${esc(p.name)}` : ''}</h1>${p?.why ? `<p class="why">${esc(p.why)}</p>` : ''}</div><a class="mark" href="#/ladder" aria-label="Scara">${markSvg()}</a></div>${body}</div></header>`;
 }
 
@@ -123,6 +125,7 @@ function week(prog: Program, plan: DayPlan[], cardio: CardioDay[]): string {
   }
   if (c && date !== today()) rows.push(cardioRow(c, !!s));
   if (!rows.length && date !== today()) rows.push('<div class="item"><span class="txt"><b>Zi liberă</b><small>Fără sală și fără cardio</small></span></div>');
+  rows.push(dayRow(date));
   const out = plan.filter((x) => !x.date).map((x) => prog.sessions.find((y) => y.id === x.id)?.name ?? '');
   return `<section class="week" data-in data-key="week"><div class="strip" role="tablist" aria-label="Zilele săptămânii" style="--at:${look.day}"><i class="pick"></i>${strip}</div>
     <div class="day-in" data-key="day${look.day}">${date === today() ? '' : `<h2>${esc(dateRo(date, { weekday: 'long', day: 'numeric', month: 'long' }))}</h2>`}${rows.join('')}</div>
@@ -157,6 +160,7 @@ export function homeHtml(): string {
   if (!prog || !p) return '';
   const plan = weekPlan(), cardio = cardioWeek();
   return `<div class="home">${stage(prog, plan, cardio)}<div class="pad">
+    ${reviewCard()}
     ${week(prog, plan, cardio)}
     ${library.pack ? '' : '<a class="plate locked" data-in href="#/books"><b>Cartea e încuiată pe acest telefon</b><p class="hint">Scrie codul o singură dată și trec singur pe programul din carte care ți se potrivește.</p></a>'}
     ${dueCard()}

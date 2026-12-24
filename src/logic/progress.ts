@@ -9,7 +9,9 @@ import type { SessionLog } from './store.ts';
 
 export interface SetLog { kg: number; reps: number; rpe: number | null }
 
-export interface Suggestion { kg: number | null; reps: string; note: string }
+/** What moved the weight, or kept it: every set at the top of the range, an effort off its target, reps out of the range. */
+export type Why = 'first' | 'top' | 'easy' | 'over' | 'hard' | 'under' | 'same' | 'eased';
+export interface Suggestion { kg: number | null; reps: string; note: string; why: Why }
 
 const ro = (v: number) => v.toLocaleString('ro-RO', { maximumFractionDigits: 1 });
 const roundTo = (v: number, step: number) => (step > 0 ? Math.round(v / step) * step : Math.round(v * 2) / 2);
@@ -63,8 +65,8 @@ function lighter(e: Exercise, kg: number, bodyKg: number): number {
 export function easeOff(e: Exercise, usual: Prescription, last: SetLog[], p: Pick<Profile, 'weightKg' | 'dbMax'>, why: string): Suggestion {
   const before = last[0]?.kg ?? 0, kg = converted(e, usual, last, p.dbMax) ?? before, next = lighter(e, kg, p.weightKg), reps = `${usual.reps[0]}–${usual.reps[1]}`;
   const estimate = `${ro(kg)} kg, cât iese din maximul tău estimat pentru ${reps}`;
-  if (next === kg) return { kg: kg > 0 ? kg : null, reps, note: `${why}: ${kg !== before ? estimate : kg > 0 ? 'aceeași greutate' : 'cu greutatea corpului'}, cu una-două repetări mai puțin decât data trecută.` };
-  return { kg: next, reps, note: `${why}: ${ro(next)} kg${e.assisted ? ' ajutor' : ''}, ${kg !== before ? `cu 10% sub cele ${estimate}` : 'adică un efort cu 10% mai mic decât data trecută'}.` };
+  if (next === kg) return { kg: kg > 0 ? kg : null, reps, why: 'eased', note: `${why}: ${kg !== before ? estimate : kg > 0 ? 'aceeași greutate' : 'cu greutatea corpului'}, cu una-două repetări mai puțin decât data trecută.` };
+  return { kg: next, reps, why: 'eased', note: `${why}: ${ro(next)} kg${e.assisted ? ' ajutor' : ''}, ${kg !== before ? `cu 10% sub cele ${estimate}` : 'adică un efort cu 10% mai mic decât data trecută'}.` };
 }
 
 /** What to aim for next time, from the last session's working sets. */
@@ -73,15 +75,15 @@ export function suggestNext(e: Exercise, rx: Prescription, last: SetLog[] | unde
   const range = `${lo}–${hi}`;
   const sets = (last ?? []).filter((x) => x.reps > 0);
   if (!sets.length) {
-    if (e.body) return { kg: null, reps: range, note: `Prima dată: doar cu greutatea corpului. Dacă nu ies ${lo} repetări curate, ${e.pattern === 'vPull' ? 'ajută-te cu o bandă elastică trecută peste bară' : 'ia o variantă mai ușoară'}.` };
-    return { kg: null, reps: range, note: e.assisted
+    if (e.body) return { kg: null, reps: range, why: 'first', note: `Prima dată: doar cu greutatea corpului. Dacă nu ies ${lo} repetări curate, ${e.pattern === 'vPull' ? 'ajută-te cu o bandă elastică trecută peste bară' : 'ia o variantă mai ușoară'}.` };
+    return { kg: null, reps: range, why: 'first', note: e.assisted
       ? 'Prima dată: alege un ajutor cu care ești sigur că faci repetările curat. Kilogramele aparatului te ajută, deci progresul înseamnă mai puține.'
       : 'Prima dată: alege o greutate cu care ești sigur că faci repetările curat. Dacă la ultima serie îți mai rămân 2–3 repetări, urci data viitoare.' };
   }
   const fit = converted(e, rx, sets, dbMax);
   if (fit != null) {
-    const done = sets.map((x) => x.reps), few = Math.min(...done), most = Math.max(...done);
-    return { kg: fit, reps: range, note: `Data trecută ai făcut ${few === most ? few : `${few}–${most}`} repetări. ${fit === sets[0]?.kg ? `După maximul tău estimat, aceeași greutate merge și pentru ${range}.` : `Pentru ${range}, din maximul tău estimat ies ${ro(fit)} kg.`}` };
+    const done = sets.map((x) => x.reps), few = Math.min(...done), most = Math.max(...done), was = sets[0]?.kg ?? 0;
+    return { kg: fit, reps: range, why: fit < was ? 'under' : fit > was ? 'over' : 'same', note: `Data trecută ai făcut ${few === most ? few : `${few}–${most}`} repetări. ${fit === was ? `După maximul tău estimat, aceeași greutate merge și pentru ${range}.` : `Pentru ${range}, din maximul tău estimat ies ${ro(fit)} kg.`}` };
   }
   const kg = sets[0]!.kg;
   const lastSet = sets[sets.length - 1]!;
@@ -90,25 +92,26 @@ export function suggestNext(e: Exercise, rx: Prescription, last: SetLog[] | unde
   // overshoot: an RPE more than 1 above the target means 5–10% less (rung 7)
   if (lastSet.rpe != null && lastSet.rpe > rx.lastRpe + 1) {
     const over = `Ultima serie a ieșit la RPE ${ro(lastSet.rpe)}, peste ținta de ${ro(rx.lastRpe)}`;
-    if (e.assisted) return { kg: kg + step, reps: range, note: `${over}: cu ${ro(step)} kg mai mult ajutor.` };
-    if (e.body && kg <= 0) return { kg, reps: range, note: `${over}: oprește-te cu o repetare mai devreme sau ia o variantă mai ușoară.` };
-    return { kg: roundTo(kg * 0.93, step), reps: range, note: `${over}: scazi cam 7% și rămâi în interval.` };
+    if (e.assisted) return { kg: kg + step, reps: range, why: 'hard', note: `${over}: cu ${ro(step)} kg mai mult ajutor.` };
+    if (e.body && kg <= 0) return { kg, reps: range, why: 'hard', note: `${over}: oprește-te cu o repetare mai devreme sau ia o variantă mai ușoară.` };
+    return { kg: roundTo(kg * 0.93, step), reps: range, why: 'hard', note: `${over}: scazi cam 7% și rămâi în interval.` };
   }
   const allTop = sets.every((x) => x.reps >= hi);
   const easy = lastSet.rpe != null && lastSet.rpe < rx.lastRpe - 1 && lastSet.reps >= lo;
+  const why = allTop ? 'top' : 'easy';
   if ((allTop || easy) && step > 0) {
     if (e.assisted) {
-      if (kg <= step) return { kg: 0, reps: range, note: 'Aproape fără ajutor: încearcă Pull-Up liber.' };
-      return { kg: kg - step, reps: range, note: `${allTop ? `Toate seriile au atins ${hi} repetări` : `RPE ${ro(lastSet.rpe ?? 0)}, sub țintă`}: cu ${ro(step)} kg mai puțin ajutor.` };
+      if (kg <= step) return { kg: 0, reps: range, why, note: 'Aproape fără ajutor: încearcă Pull-Up liber.' };
+      return { kg: kg - step, reps: range, why, note: `${allTop ? `Toate seriile au atins ${hi} repetări` : `RPE ${ro(lastSet.rpe ?? 0)}, sub țintă`}: cu ${ro(step)} kg mai puțin ajutor.` };
     }
     if (atCeiling) {
-      return { kg, reps: `${hi}+`, note: `Ai ajuns la ganterele de ${dbMax} kg. Progresezi altfel: repetări peste interval, coborâre de 3 secunde și o pauză de o secundă în întindere.` };
+      return { kg, reps: `${hi}+`, why, note: `Ai ajuns la ganterele de ${dbMax} kg. Progresezi altfel: repetări peste interval, coborâre de 3 secunde și o pauză de o secundă în întindere.` };
     }
-    return { kg: roundTo(kg + step, step), reps: `${lo}–${hi}`, note: easy && !allTop ? `RPE ${ro(lastSet.rpe ?? 0)}, sub țintă: urci greutatea cu ${ro(step)} kg.` : `Toate seriile au atins ${hi} repetări: +${ro(step)} kg și revii la ${lo}.` };
+    return { kg: roundTo(kg + step, step), reps: `${lo}–${hi}`, why, note: easy && !allTop ? `RPE ${ro(lastSet.rpe ?? 0)}, sub țintă: urci greutatea cu ${ro(step)} kg.` : `Toate seriile au atins ${hi} repetări: +${ro(step)} kg și revii la ${lo}.` };
   }
-  if (allTop && step === 0) return { kg: null, reps: `${hi + 2}`, note: 'Cu greutatea corpului: adaugi repetări, o coborâre mai lentă sau o variantă mai grea.' };
+  if (allTop && step === 0) return { kg: null, reps: `${hi + 2}`, why, note: 'Cu greutatea corpului: adaugi repetări, o coborâre mai lentă sau o variantă mai grea.' };
   const weakest = sets.reduce((a, b) => (b.reps < a.reps ? b : a));
-  return { kg, reps: `${Math.min(hi, weakest.reps + 1)}+`, note: `${e.assisted ? 'Același ajutor' : 'Aceeași greutate'}. Încearcă cel puțin o repetare în plus pe seria cu ${weakest.reps}.` };
+  return { kg, reps: `${Math.min(hi, weakest.reps + 1)}+`, why: 'same', note: `${e.assisted ? 'Același ajutor' : 'Aceeași greutate'}. Încearcă cel puțin o repetare în plus pe seria cu ${weakest.reps}.` };
 }
 
 /** Rung 7 inside the session: a set more than one RPE point off its target moves the next set's weight by 5–10%. */

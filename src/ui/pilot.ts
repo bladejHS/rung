@@ -59,6 +59,7 @@ function duties(): [string, string][] {
     ['Încălzirea și pauza', 'Rampa pornește din greutatea de lucru, iar cronometrul pornește la fiecare serie bifată.'],
     ['Zilele', 'Antrenamentul nefăcut se mută pe ziua următoare care se potrivește, în ordinea programului.'],
     ['Cardio', 'Așezat pe zile, după greutăți sau în zilele libere. La primul semn de oboseală scade el întâi.'],
+    ['Seara', 'După antrenament sau de la ora 20 îți spun pe Azi ce a fost bine, ce nu a mers și ce recomandă cartea, cu pagina. Zilele trecute rămân în săptămâna de pe Azi.'],
     ['Obiectivul', 'Cu NUTRIX legat, urmează mâncarea: în deficit trece pe slăbire, cu mai mult cardio ușor, iar când ieși din deficit, pe masă musculară. Dacă ai ales forța, rămâne forța.'],
     ['Volumul', `Când un exercițiu mare stă pe loc ${many(STALL_WEEKS[p.level], 'săptămână', 'săptămâni')}, verific întâi prezența, recuperarea și efortul. Abia apoi pun o serie în plus sau scot una.`],
     ['Descărcarea', `La finalul blocului de ${prog.blockWeeks} săptămâni, sau pe loc la două semne de oboseală. Acum: săptămâna ${w.week}${w.deload ? ', descărcare' : ''}.`],

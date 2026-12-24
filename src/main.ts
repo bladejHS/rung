@@ -3,6 +3,7 @@ import './styles.css';
 import { go, render, route, setRenderer, state, today } from './ui/core.ts';
 import { homeHtml, pickDay, saveWhy, SECTIONS, tile } from './ui/home.ts';
 import { markCardio } from './ui/cardio.ts';
+import { dayHtml, markDay, reviewDue } from './ui/dayreview.ts';
 import { quizBind, quizHtml } from './ui/quiz.ts';
 import { pickSwap, programHtml, swapSheet } from './ui/program.ts';
 import { addRest, keepAwake, rate, sessionBind, sessionHtml, stopRest } from './ui/session.ts';
@@ -31,7 +32,7 @@ const TABS: [string, string, string][] = [
   ['more', 'Mai mult', '<path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/>'],
 ];
 /** The tab a screen belongs to, and the screen above it when there is no way back. */
-const TAB: Record<string, string> = { session: 'program', books: 'program', bp: 'program', rung: 'ladder', technique: 'more', recovery: 'more', auto: 'more', settings: 'more', ex: 'more', cartea: 'more', cap: 'more' };
+const TAB: Record<string, string> = { ziua: 'home', session: 'program', books: 'program', bp: 'program', rung: 'ladder', technique: 'more', recovery: 'more', auto: 'more', settings: 'more', ex: 'more', cartea: 'more', cap: 'more' };
 const ABOVE: Record<string, string> = { rung: 'ladder', bp: 'books', cap: 'cartea', ex: 'technique' };
 const isTab = (name: string) => TABS.some(([id]) => id === name);
 
@@ -93,13 +94,14 @@ function view(way: Way = 'none', top = 0): void {
   // the autopilot waits for the end of a session: nothing changes under the lifter's hands
   if (shown === 'session' && name !== 'session') pilot();
   if (name === 'rung') markRead(a ?? '');
+  if (name === 'ziua') markDay(a ?? '');
   void keepAwake(name === 'session');
   const from = address, before = shown;
   shown = name; address = location.hash; drawnOn = today();
   const html: Record<string, () => string> = {
     quiz: quizHtml, home: homeHtml, program: () => programHtml(a), ladder: ladderHtml, technique: techniqueHtml,
     progress: progressHtml, recovery: recoveryHtml, auto: pilotHtml, settings: settingsHtml,
-    session: () => sessionHtml(a ?? '', b), rung: () => rungHtml(a ?? ''), ex: () => exerciseHtml(a ?? ''),
+    ziua: () => dayHtml(a ?? ''), session: () => sessionHtml(a ?? '', b), rung: () => rungHtml(a ?? ''), ex: () => exerciseHtml(a ?? ''),
     cartea: chaptersHtml, cap: () => chapterHtml(a ?? '', b), books: programsHtml, bp: () => bookProgramHtml(a ?? ''),
   };
   const inner = whole((html[name] ?? homeHtml)()), live = app.firstElementChild;
@@ -157,10 +159,12 @@ document.addEventListener('click', (ev) => {
   if (box instanceof HTMLDetailsElement) { ev.preventDefault(); fold(box); return; }
   const link = t.closest<HTMLAnchorElement>('a[data-carry]');
   if (link) lent = link.getAttribute('href') !== location.hash && carry(link);
-  const el = t.closest<HTMLElement>('[data-back],[data-more],[data-close],[data-day],[data-swap],[data-pick],[data-tech],[data-pillar],[data-photo],[data-rest],[data-rate],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud],[data-part]');
+  const el = t.closest<HTMLElement>('[data-back],[data-leave],[data-more],[data-close],[data-day],[data-swap],[data-pick],[data-tech],[data-pillar],[data-photo],[data-rest],[data-rate],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud],[data-part]');
   if (!el) return;
   const d = el.dataset;
   if (d['back'] != null) { back(); return; }
+  // a finished session gives its place to the review of the day: the way back does not pass through it again
+  if (d['leave']) { history.replaceState({ i: at }, '', d['leave']); view('in'); return; }
   if (d['more'] != null) {
     ev.preventDefault();
     haptic();
@@ -264,13 +268,14 @@ function opening(): void {
   window.setTimeout(done, 1900);
 }
 
-// left open overnight: the new day gets its own plan. In a session only the screen lock is taken back.
+// left open overnight: the new day gets its own plan; opened again in the evening, Azi has the review of the day. In a
+// session only the screen lock is taken back.
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   if (shown === 'session') { void keepAwake(true); return; }
-  if (shown === 'quiz' || drawnOn === today()) return;
-  pilot();
-  render();
+  if (shown === 'quiz') return;
+  if (drawnOn !== today()) { pilot(); render(); return; }
+  if (shown === 'home' && reviewDue() && !app?.querySelector('.review')) render();
 });
 
 opening();

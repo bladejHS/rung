@@ -241,6 +241,49 @@ summary::-webkit-details-marker { display: none; }
 @keyframes fromRight { from { opacity: 0; transform: translateX(70px); } }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 14px; }
 
+/* ---- the review of the day: a ladder where each thing said has its rung, whole, broken, or open for the next step */
+.hero.stage.short { min-height: min(60svh, 540px); }
+.pad > .review { margin-top: 30px; }
+.verdict { font-size: clamp(28px, 8.2vw, 38px); font-weight: 640; font-stretch: 114%; line-height: 1.08; letter-spacing: -.032em; }
+.tale { --w: 46px; --gap: 18px; position: relative; margin-top: 24px; padding: 4px 0 6px calc(var(--w) + var(--gap)); }
+.rails { position: absolute; inset: 0 auto 0 0; width: var(--w); }
+.rails::before, .rails::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 5px; border-radius: 3px; background: linear-gradient(180deg, var(--tx), #8d8e92); transform-origin: 50% 0; }
+.rails::after { left: auto; right: 0; }
+.rails.in { animation: none; }
+.rails.in::before, .rails.in::after { animation: growY 1.1s var(--out) backwards; }
+.tale h3 { margin: 36px 0 0; font-size: 20px; font-weight: 620; font-stretch: 110%; line-height: 1.25; letter-spacing: -.018em; }
+.tale > .rails + h3 { margin-top: 0; }
+.tale ul { list-style: none; margin: 0; padding: 0; }
+.tale > .hint { margin-top: 8px; }
+.told { position: relative; padding: 13px 0 9px; transition: opacity .2s; }
+.told > b { display: block; font-size: 16px; font-weight: 560; line-height: 1.35; text-wrap: pretty; }
+.told > p { margin-top: 4px; color: var(--mu); font-size: 14.5px; }
+.told > p > :is(a, span) { white-space: nowrap; }
+.told > p > a { color: var(--soft); text-decoration: underline; text-decoration-color: var(--s4); text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+/* the page is the link, the whole line is the target */
+.told > p > a::after { content: ''; position: absolute; inset: 0; }
+.told:has(a:active) { opacity: .62; }
+.peg { position: absolute; left: calc(5px - var(--w) - var(--gap)); top: 22px; display: flex; width: calc(var(--w) - 10px); height: 5px; }
+.peg b { flex: 1; background: var(--tx); }
+.gave .peg b { background: var(--lamp); transform-origin: 0 50%; transform: rotate(26deg); }
+.gave .peg b:last-child { transform-origin: 100% 50%; transform: rotate(-26deg); }
+.todo .peg { height: 9px; margin-top: -2px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--soft); }
+.todo .peg b { background: none; }
+.held.in .peg, .gave.in .peg { animation: growX .5s var(--out) calc(var(--d, 0ms) + .15s) backwards; }
+.gave.in .peg b { animation: snapLeft .8s calc(var(--d, 0ms) + .5s) backwards; }
+.gave.in .peg b:last-child { animation-name: snapRight; }
+.todo.in .peg { animation: setIn .6s var(--out) calc(var(--d, 0ms) + .2s) backwards; }
+@keyframes snapLeft { from { transform: none; animation-timing-function: cubic-bezier(.6, 0, .9, .5); } 45% { transform: rotate(33deg); animation-timing-function: var(--out); } to { transform: rotate(26deg); } }
+@keyframes snapRight { from { transform: none; animation-timing-function: cubic-bezier(.6, 0, .9, .5); } 45% { transform: rotate(-33deg); animation-timing-function: var(--out); } to { transform: rotate(-26deg); } }
+@keyframes setIn { from { opacity: 0; transform: translateX(30px); } }
+.aims { display: block; margin-top: 6px; }
+.aims > span { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 15px; line-height: 1.3; }
+.aims > span:last-child { border-bottom: 0; }
+.aims > span > span { min-width: 0; color: var(--soft); }
+.aims > span > span + span { flex: none; color: var(--mu); font-size: 14px; white-space: nowrap; }
+.aims b { color: var(--tx); font-size: 18px; font-weight: 600; }
+.tale + .hint { margin-top: 18px; }
+
 /* ---- Program: three parts under one header */
 .hero.slim { min-height: calc(var(--safe-t) + 206px); padding: calc(var(--safe-t) + 60px) var(--side) 12px; }
 .hero.slim > .ph::after { background: linear-gradient(180deg, rgba(0, 0, 0, .42) 0, rgba(0, 0, 0, .3) 26%, rgba(0, 0, 0, .74) 62%, #000 100%); }
@@ -856,7 +899,7 @@ body.opening #app * { animation-play-state: paused; }
 .calm [data-in] { opacity: 1; }
 .calm .setpic span b { animation: none; }
 .calm :is([data-in], .slats b, .w > span, .over, .sub, .facts, .cta, .top > div, .ride, .shelf .tile, .day-in), .calm .hero .ph img, .calm .in :is(.lane .ph, .rise i b, .up li > i, .climb b, .day i, .ladders b, .vol .val, .vol .band) { animation: none; }
-.calm .in :is(.climb, .up)::before, .calm .in :is(.climb, .up)::after, .calm .rung.in::after, .calm .points li.in::before { animation: none; }
+.calm .in :is(.climb, .up)::before, .calm .in :is(.climb, .up)::after, .calm .rung.in::after, .calm .points li.in::before, .calm .rails::before, .calm .rails::after, .calm .told.in .peg, .calm .told.in .peg b:nth-child(n) { animation: none; }
 :is(.lent, .wiped) .slats { display: none; }
 :is(.lent, .wiped) .hero .ph img { animation: none; }
 

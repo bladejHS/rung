@@ -33,7 +33,7 @@ export const RAILS: Rung[] = [
       'Progresul se vede întâi în forță, cel mai bun indicator, apoi în pozele făcute lunar la început, în aceeași lumină.',
       'Obiceiuri: lipești ceva plăcut de antrenament, legi obiceiul nou de unul vechi, schimbi mediul, cauți oameni care te susțin și rămâi flexibil.',
     ],
-    app: 'Progres arată prezența pe opt săptămâni, forța pe exercițiile mari și recordurile. Motivul tău stă pe Azi, iar pozele ți le amintesc eu la patru săptămâni.',
+    app: 'Seara, Azi îți spune ce a fost bine, ce nu a mers și ce urmează, judecând doar ce ai făcut. Progres arată prezența pe opt săptămâni, forța pe exercițiile mari și recordurile. Motivul tău stă pe Azi, iar pozele ți le amintesc eu la patru săptămâni.',
   },
 ];
 

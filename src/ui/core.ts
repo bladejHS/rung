@@ -42,31 +42,36 @@ export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMo
 export const today = () => localDay();
 
 /** A deload that came before the end of the block. */
-export const earlyDeloadOn = () => !!state.early && today() >= state.early.from && today() <= state.early.until;
+export const earlyDeloadOn = (day = today()) => !!state.early && day >= state.early.from && day <= state.early.until;
 
-export function currentWeek(): WeekPlan {
+/** The week of the block a day falls in; today's by default. */
+export function currentWeek(day = today()): WeekPlan {
   const prog = program();
   const weeks = prog?.blockWeeks ?? 6;
-  const w = weekOf(state.start || mondayOf(today()), today(), weeks);
-  if (earlyDeloadOn()) return { ...w, week: weeks, deload: true, label: 'Descărcare mai devreme' };
+  const w = weekOf(state.start || mondayOf(day), day, weeks);
+  if (earlyDeloadOn(day)) return { ...w, week: weeks, deload: true, label: 'Descărcare mai devreme' };
   // a book program has no entry or peak week: the table is the same until the lighter week
   return prog?.book && !w.deload ? { ...w, label: `Săptămâna ${w.week}` } : w;
 }
 
-/** This week's sessions on the days they really fall on, with the missed ones moved. */
-export function weekPlan(): DayPlan[] {
+/** A week's sessions on the days they really fall on, with the missed ones moved: as it stands on `day`, knowing what was
+ *  done up to `known`. */
+function planFrom(day: string, known: string): DayPlan[] {
   const prog = program();
   if (!prog) return [];
-  const mon = mondayOf(today()), sunday = addDays(mon, 6);
-  const logs = Object.values(state.logs).filter((l) => l.done && l.date <= sunday).sort((a, b) => a.date.localeCompare(b.date));
+  const mon = mondayOf(day);
+  const logs = Object.values(state.logs).filter((l) => l.done && l.date <= known).sort((a, b) => a.date.localeCompare(b.date));
   const now = logs.filter((l) => l.date >= mon), last = logs.at(-1);
   const done: Record<string, string> = {};
   for (const l of now) done[l.sessionId] = l.date;
   // the program changed during the week: what was done under the old one stands for the first sessions of the new one
   const others = now.filter((l) => !prog.sessions.some((s) => s.id === l.sessionId));
-  prog.sessions.filter((s) => !done[s.id]).slice(0, others.length).forEach((s, i) => { done[s.id] = others[i]?.date ?? today(); });
-  return planWeek(prog.sessions, mon, today(), done, last ? { id: last.sessionId, date: last.date } : null);
+  prog.sessions.filter((s) => !done[s.id]).slice(0, others.length).forEach((s, i) => { done[s.id] = others[i]?.date ?? day; });
+  return planWeek(prog.sessions, mon, day, done, last ? { id: last.sessionId, date: last.date } : null);
 }
+export const weekPlan = (): DayPlan[] => planFrom(today(), addDays(mondayOf(today()), 6));
+/** The same on the morning of any day, before anything was done on it. */
+export const planOn = (day: string): DayPlan[] => planFrom(day, addDays(day, -1));
 
 /** What the autopilot decides from; null before the questionnaire. */
 export function situation(): Situation | null {
@@ -85,14 +90,18 @@ export function weeksGone(): number {
   return s ? Math.floor(daysBetween(s.block, mondayOf(s.today)) / 7) : 0;
 }
 
-/** This week's cardio, on its days; the first sign of fatigue takes one session off. */
-export function cardioWeek(): CardioDay[] {
+/** A week's cardio, on its days; the first sign of fatigue takes one session off. */
+function cardioFrom(day: string, plan: DayPlan[], done: Record<string, number>): CardioDay[] {
   const s = situation();
   if (!s) return [];
   const legs = new Set(s.program.sessions.filter((x) => worked(x).some((m) => m === 'quads' || m === 'hamstrings' || m === 'glutes')).map((x) => x.id));
-  const training = weekPlan().filter((d) => d.date).map((d) => ({ date: d.date, legs: legs.has(d.id) }));
-  return planCardio(s.profile, training, mondayOf(s.today), s.today, state.cardio, s.week, signsNow(s).length > 0);
+  const training = plan.filter((d) => d.date).map((d) => ({ date: d.date, legs: legs.has(d.id) }));
+  return planCardio(s.profile, training, mondayOf(day), day, done, currentWeek(day), signsNow(s).length > 0);
 }
+export const cardioWeek = (): CardioDay[] => cardioFrom(today(), weekPlan(), state.cardio);
+/** The cardio a day asked for in its morning, if any. */
+export const cardioAsked = (day: string): CardioDay | undefined =>
+  cardioFrom(day, planOn(day), Object.fromEntries(Object.entries(state.cardio).filter(([d]) => d < day))).find((c) => c.date === day);
 
 let saved = JSON.stringify(state);
 let changed: (own: boolean) => void = () => {};

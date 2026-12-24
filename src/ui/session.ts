@@ -5,10 +5,9 @@
 import { exerciseById, type Exercise } from '../data/exercises.ts';
 import { TECHNIQUES } from '../data/techniques.ts';
 import { many } from '../logic/autopilot.ts';
-import { daysBetween } from '../logic/dates.ts';
 import { forWeek, sessionTime, warmupSets, type PlannedExercise, type WeekPlan } from '../logic/generator.ts';
-import type { Profile } from '../logic/profile.ts';
-import { correctSet, easeOff, lastDone, loadOf, recordsIn, suggestNext, type Done, type SetLog, type Suggestion } from '../logic/progress.ts';
+import { nextTime } from '../logic/nexttime.ts';
+import { correctSet, lastDone, loadOf, recordsIn, type SetLog } from '../logic/progress.ts';
 import type { SessionLog } from '../logic/store.ts';
 import { beyondHtml, dropNow, suitsHtml } from './advanced.ts';
 import { CHEVRON, commit, count, currentWeek, dateRo, esc, go, hero, heroPhoto, n1, parseNum, program, range, state, SWAP, TICK, toast, today, weekPlan, words } from './core.ts';
@@ -35,15 +34,6 @@ function logFor(id: string, date: string, create: boolean): SessionLog | undefin
 
 /** The day a session counts for. One opened ahead of its day is logged on the day it is really done. */
 const dayFor = (arg?: string) => (arg && /^\d{4}-\d{2}-\d{2}$/.test(arg) && arg < today() ? arg : today());
-
-/** What to lift now: the next step, or 10% less in a deload and after more than three weeks without the exercise.
- *  `usual` is the exercise as an ordinary week has it. */
-function suggestion(e: Exercise, x: PlannedExercise, usual: PlannedExercise, before: Done | undefined, date: string, w: WeekPlan, p: Profile): Suggestion {
-  const away = before ? daysBetween(before.date, date) : 0;
-  if (before && w.deload) return easeOff(e, usual, before.sets, p, 'Descărcare');
-  if (before && away > 21) return easeOff(e, usual, before.sets, p, `După ${many(Math.floor(away / 7), 'săptămână', 'săptămâni')} fără exercițiul acesta`);
-  return suggestNext(e, x, before?.sets, p.dbMax);
-}
 
 const RPE_OPTIONS = [5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 const unitOf = (e: Exercise) => (e.timed ? 's' : 'rep.');
@@ -79,7 +69,7 @@ function exerciseCard({ x, usual, i, open, partners, place }: Row, log: SessionL
   if (!e || !state.profile) return '';
   const before = lastDone(x, Object.values(state.logs), program()?.sessions ?? [], date);
   const prev = before?.sets;
-  const sug = suggestion(e, x, usual, before, date, w, state.profile);
+  const sug = nextTime(e, x, usual, before, date, w.deload, state.profile);
   const logged = log?.entries.find((y) => y.exerciseId === e.id)?.sets ?? [];
   const work = sug.kg ?? prev?.[0]?.kg ?? 0;
   const body = state.profile.weightKg, kgName = kgOf(e), unit = unitOf(e);
@@ -296,15 +286,14 @@ function finale(id: string, date: string): void {
     <dl class="tally" data-in>${tally(moves, 'exercițiu', 'exerciții')}${tally(sets, 'serie', 'serii')}${tally(reps, 'repetare', 'repetări')}</dl>
     ${best.map((r, i) => `<p class="record" style="--i:${i}"><span>Record la ${esc(r.e.name)}</span><b>${n1(r.max)} kg</b></p>`).join('')}
     <p class="hint">${best.length ? 'Kilogramele sunt maximul estimat din serii. ' : 'Data viitoare îți propun greutățile din ce ai notat azi. '}${after && next ? `Urmează ${esc(after.name)}, ${dayOf(next.date)}.` : 'Săptămâna asta ai terminat sala.'}</p>
-    <button class="primary wide" data-leave>Înapoi la Azi</button><button class="ghost wide" data-stay>Mai notez ceva</button></div>`;
+    <button class="primary wide" data-leave="#/ziua/${date}">Vezi cum a mers</button><button class="ghost wide" data-stay>Mai notez ceva</button></div>`;
   document.body.append(el);
   haptic('success');
   requestAnimationFrame(() => { el.classList.add('on'); watch(el); el.querySelector<HTMLElement>('[data-leave]')?.focus({ preventScroll: true }); });
   el.addEventListener('click', (ev) => {
     const t = ev.target;
     if (!(t instanceof Element)) return;
-    if (t.closest('[data-leave]')) go('home');
-    else if (t.closest('[data-stay]')) {
+    if (t.closest('[data-stay]')) {
       el.classList.remove('on');
       window.setTimeout(() => el.remove(), 420);
       document.querySelector<HTMLElement>('.session-view .sect')?.scrollIntoView({ block: 'start' });
