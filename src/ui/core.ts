@@ -4,7 +4,7 @@ import type { BookPack, BookProgram } from '../logic/book.ts';
 import { fromBook, programByNumber } from '../logic/bookprogram.ts';
 import { savedPack } from '../logic/bookstore.ts';
 import { planCardio, type CardioDay } from '../logic/cardio.ts';
-import { addDays, dateRo, mondayOf } from '../logic/dates.ts';
+import { addDays, dateRo, daysBetween, mondayOf } from '../logic/dates.ts';
 import { blockStart, generate, weekOf, type Program, type WeekPlan } from '../logic/generator.ts';
 import type { Profile } from '../logic/profile.ts';
 import { load, save, type State } from '../logic/store.ts';
@@ -75,6 +75,12 @@ export function situation(): Situation | null {
     today: today(), profile, program: prog, week: currentWeek(), start, block: earlyDeloadOn() ? state.auto.block : blockStart(start, today(), prog.blockWeeks),
     logs: Object.values(state.logs), sleep: state.sleep, ticked: state.signs[mondayOf(today())] ?? [], auto: state.auto,
   };
+}
+
+/** The weeks of the block that are over by the calendar: a deload that came early jumps over the ones before it. */
+export function weeksGone(): number {
+  const s = situation();
+  return s ? Math.floor(daysBetween(s.block, mondayOf(s.today)) / 7) : 0;
 }
 
 /** This week's cardio, on its days; the first sign of fatigue takes one session off. */

@@ -18,6 +18,10 @@ export function cardioCount(p: Pick<Profile, 'goal' | 'job'>, light: boolean): n
 export const cardioMinutes = (goal: Goal, w: Pick<WeekPlan, 'week' | 'deload'>, light: boolean): number =>
   (light || w.deload ? 30 : Math.min(goal === 'fatloss' ? 60 : 45, 25 + 5 * w.week));
 
+/** The minutes of one session through a block, week by week, with the lighter week at the end. */
+export const cardioRise = (goal: Goal, weeks: number): number[] =>
+  Array.from({ length: weeks }, (_, i) => cardioMinutes(goal, { week: i + 1, deload: i + 1 === weeks }, false));
+
 export function planCardio(p: Pick<Profile, 'goal' | 'job' | 'cardio'>, training: TrainingDay[], monday: string, today: string, done: Record<string, number>, w: WeekPlan, light: boolean): CardioDay[] {
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const kinds: CardioKind[] = p.cardio.length ? p.cardio : ['bike', 'incline'];

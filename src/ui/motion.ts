@@ -141,7 +141,7 @@ export function change(paint: () => void, way: Way, wipe: boolean): void {
 
 /** The tapped tile gives its photo to the screen it opens, and takes it back on return. */
 export function carry(from: Element | null | undefined): boolean {
-  const photo = from?.querySelector<HTMLElement>('.ph');
+  const photo = (from?.closest('[data-lends]') ?? from)?.querySelector<HTMLElement>('.ph');
   if (!photo || still() || !('startViewTransition' in document)) return false;
   for (const el of document.querySelectorAll<HTMLElement>('#app .ph')) el.style.viewTransitionName = 'none';
   photo.style.viewTransitionName = 'photo';

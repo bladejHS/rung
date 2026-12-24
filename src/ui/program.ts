@@ -1,11 +1,15 @@
-/* Program: the split and why, the block, every session on its day with its prescriptions, what the autopilot changed in this
-   block, the weekly volume against Table 8.1, swaps with the two substitutes, and the cardio of the week. */
+/* Program, in three parts under one header: the week day by day, with the weights and the cardio where they fall; the
+   cardio (ui/cardio.ts); and the block, with everything that shapes it: its weeks, the volume against Table 8.1, what the
+   autopilot changed and where the program comes from. Each part has its own address. Also the swap sheet. */
 import { exerciseById, MUSCLE_NAMES, MUSCLES, type Exercise } from '../data/exercises.ts';
-import { weekdayOf } from '../logic/dates.ts';
-import { TECHNIQUE_NAMES, forWeek, sessionTime, whyNot, type PlannedExercise } from '../logic/generator.ts';
-import { CARDIO_NAMES, type Profile } from '../logic/profile.ts';
+import { many } from '../logic/autopilot.ts';
+import type { CardioDay } from '../logic/cardio.ts';
+import { addDays, mondayOf, weekdayOf } from '../logic/dates.ts';
+import { TECHNIQUE_NAMES, forWeek, sessionTime, whyNot, type PlannedExercise, type Program, type SessionPlan, type WeekPlan } from '../logic/generator.ts';
+import type { DayPlan } from '../logic/week.ts';
 import { chapterLink } from './book.ts';
-import { cardioWeek, CHEVRON, commit, currentWeek, DAY_NAMES, esc, hero, library, picture, program, range, render, situation, state, SWAP, TICK, toast, today, weekPlan } from './core.ts';
+import { cardioName, cardioPart, cardioRow, cardioTick, minuteRungs } from './cardio.ts';
+import { cardioWeek, CHEVRON, commit, currentWeek, DAY_NAMES, esc, heroPhoto, library, picture, program, range, render, situation, state, SWAP, TICK, toast, today, weekPlan, weeksGone, words } from './core.ts';
 import { logKey } from './home.ts';
 import { changeHtml } from './pilot.ts';
 
@@ -32,72 +36,95 @@ export function exerciseLine(x: PlannedExercise, i: number): string {
     ${x.subs.length ? `<button class="round" data-swap="${x.slotKey}" aria-label="Schimbă ${esc(e.name)}">${SWAP}</button>` : ''}</li>`;
 }
 
-/** What the autopilot changed in the exercises of this block. */
-function changedNow(): string {
-  const from = situation()?.block ?? '';
-  const list = state.auto.changes.filter((c) => (c.kind === 'swap' || c.kind === 'sets') && !c.undone && c.date >= from).reverse();
-  return list.length ? `<section class="sect" data-in><h2>Schimbat în blocul acesta</h2>${list.map(changeHtml).join('')}</section>` : '';
+/** A day as a leaf of the calendar, printed on the photo of what it holds. */
+function leaf(date: string, img: string, done = false): string {
+  const day = !date ? '' : date === today() ? 'Azi' : (DAY_NAMES[weekdayOf(date)] ?? '').slice(0, 3);
+  return `<span class="leaf">${img ? `<span class="ph">${picture(img)}</span>` : ''}<small>${day}</small>${done ? TICK : `<b class="num">${date ? Number(date.slice(8)) : '–'}</b>`}</span>`;
 }
 
-function cardioHtml(p: Profile): string {
-  const rows = cardioWeek().map((c) => `<div class="item ${c.done ? 'done' : ''}"><span class="txt"><b>${CARDIO_NAMES[c.kind]}</b><small>${DAY_NAMES[weekdayOf(c.date)]}${c.done ? ', făcut' : ''}</small></span><span class="end">${c.done ? TICK : ''}<b>${c.minutes}</b> min</span></div>`).join('');
-  const day = p.job === 'desk' ? 'Cu un job la birou, cardio-ul aduce mai mult, așa că ai o ședință în plus.' : p.job === 'physical' ? 'Cu muncă fizică grea ajunge mai puțin cardio.' : '';
-  const knee = p.kneeSensitive ? ' Fără impact: alergarea și săriturile se bat cap în cap cu genunchii și cu ziua de Legs.' : '';
-  return `<section class="sect" data-in><h2>Cardio, așezat pe zile</h2>${rows}
-    <p class="hint">Ritm ușor, constant, după greutăți sau în zilele libere; înainte de sală, doar 5–10 minute de încălzire. Minutele cresc cu câte cinci pe săptămână. ${day}${knee} Când forța, energia sau cheful scad, aplicația taie întâi de aici. Intervalele intense sunt la alegerea ta: cel mult 1–2 pe săptămână, sub 30 de minute.</p></section>`;
+/** A session on its day: closed, what it is; open, every exercise, the cardio after it and the way in. */
+function sessionDay(s: SessionPlan, d: DayPlan | undefined, c: CardioDay | undefined, w: WeekPlan, prog: Program): string {
+  const done = !!d?.done, date = d?.date ?? '', logged = done && !!state.logs[logKey(date, s.id)];
+  const note = done && !logged ? 'Făcut din programul dinainte' : !date ? 'Nu mai încape săptămâna asta' : s.focus;
+  const moved = d?.moved && date && !done ? `, mutat de ${(DAY_NAMES[s.weekday] ?? '').toLowerCase()}` : '';
+  return `<details class="wk ${done ? 'done' : ''} ${date === today() ? 'now' : ''}" data-in data-lends data-key="${s.id}"><summary>${leaf(date, s.photo, done)}
+      <span class="txt"><b>${esc(s.name)}</b><small>${esc(note)}</small>${c ? `<small class="then">${c.done ? 'Cardio făcut' : 'Apoi cardio'}, ${c.minutes} min</small>` : ''}</span>${CHEVRON}</summary>
+    <div class="wk-in"><ul class="exs">${s.exercises.map((x, i) => exerciseLine(forWeek(x, w, prog.blockWeeks), i)).join('')}</ul>${c ? cardioRow(c, true) : ''}
+      <a class="${done ? 'ghost' : 'primary'} wide" data-carry href="#/session/${s.id}${logged ? `/${date}` : ''}">${done ? 'Vezi ce ai notat' : 'Deschide antrenamentul'}</a><p class="hint center">${sessionTime(s)}, ${s.exercises.length} exerciții${moved}</p></div></details>`;
 }
 
-export function programHtml(): string {
-  const prog = program();
-  const p = state.profile;
-  if (!prog || !p) return '';
-  const w = currentWeek(), plan = weekPlan();
-  const blocks = Array.from({ length: prog.blockWeeks }, (_, i) => `<b class="${i + 1 < w.week ? 'on' : i + 1 === w.week ? 'on now' : ''} ${i + 1 === prog.blockWeeks ? 'light' : ''}" style="--i:${i}"><span>${i + 1}</span></b>`).join('');
-  const dayText = (id: string, weekday: number) => {
-    const d = plan.find((x) => x.id === id);
-    if (d?.done) return `${DAY_NAMES[weekdayOf(d.date)]}, ${state.logs[logKey(d.date, id)] ? 'făcut' : 'făcut din programul dinainte'}`;
-    return d?.moved ? (d.date ? `${DAY_NAMES[weekdayOf(d.date)]}, în loc de ${(DAY_NAMES[weekday] ?? '').toLowerCase()}` : 'Nu mai încape săptămâna asta') : DAY_NAMES[weekday] ?? '';
-  };
-  // one already done this week opens on its own day, with what was logged
-  const doneOn = (id: string) => { const d = plan.find((x) => x.id === id && x.done); return d && state.logs[logKey(d.date, id)] ? `/${d.date}` : ''; };
-  const open = [...plan].filter((d) => !d.done && d.date).sort((x, y) => x.date.localeCompare(y.date))[0]?.id;
-  const sessions = prog.sessions.map((s, i) => {
-    const d = plan.find((x) => x.id === s.id), done = !!d?.done;
-    return `<details class="plate plan ${done ? 'done' : ''} ${d?.date === today() ? 'now' : ''}" data-in data-key="${s.id}" style="--i:${i}" ${s.id === open ? 'open' : ''}><summary><span class="thumb">${picture(s.photo)}${done ? TICK : ''}</span>
-      <span class="txt"><small>${dayText(s.id, s.weekday)}</small><b>${esc(s.name)}</b><small>${esc(s.focus)}</small></span>${CHEVRON}</summary>
-      <ul class="exs">${s.exercises.map((x, j) => exerciseLine(forWeek(x, w, prog.blockWeeks), j)).join('')}</ul>
-      <a class="${s.id === open ? 'primary' : 'ghost'} wide" data-carry href="#/session/${s.id}${doneOn(s.id)}">${done ? 'Vezi ce ai notat' : 'Deschide antrenamentul'}</a><p class="hint center">${sessionTime(s)}, ${s.exercises.length} exerciții</p></details>`;
+/** The week from Monday to Sunday, each day with what it holds. */
+function weekPart(prog: Program, w: WeekPlan, plan: DayPlan[], cardio: CardioDay[]): string {
+  const row = (d: DayPlan, c?: CardioDay) => { const s = prog.sessions.find((x) => x.id === d.id); return s ? sessionDay(s, d, c, w, prog) : ''; };
+  const days = Array.from({ length: 7 }, (_, i) => addDays(mondayOf(today()), i)).map((date) => {
+    const lifts = plan.filter((d) => d.date === date), c = cardio.find((x) => x.date === date), now = date === today() ? 'now' : '';
+    if (lifts.length) return lifts.map((d, i) => row(d, i === lifts.length - 1 ? c : undefined)).join('');
+    if (!c) return `<div class="wk free ${now}" data-in data-key="${date}">${leaf(date, '')}<span class="txt">Zi liberă</span></div>`;
+    return `<div class="wk ${c.done ? 'done' : ''} ${now}" data-in data-key="${date}">${leaf(date, 'lanes', c.done)}<span class="txt"><b>${cardioName(c)}</b><small>${c.minutes} de minute, ritm ușor</small>${minuteRungs(c)}</span>${now ? cardioTick(c) : ''}</div>`;
   }).join('');
+  return `${w.deload ? '<p class="aside" data-in>Săptămâna asta e descărcare: seriile, efortul și greutățile propuse sunt deja mai mici. Pleci mai odihnit în blocul următor.</p>' : ''}
+    <div class="agenda">${days}${plan.filter((d) => !d.date).map((d) => row(d)).join('')}</div>`;
+}
+
+/** The weeks of the block as the rungs of a ladder, climbed from the ground up: what was done, what is asked for now, and
+ *  what comes. A book program has the same numbers every week, so its weeks to come need no words. */
+function blockLadder(prog: Program, w: WeekPlan): string {
+  const n = prog.blockWeeks, first = situation()?.block ?? mondayOf(today()), gone = weeksGone();
+  const phase = (i: number): [string, string] => i === n ? ['Descărcare', prog.book ? 'Mai puține serii, mai ușoare' : 'Cam 40% mai puține serii, RPE −2']
+    : prog.book ? ['', 'Cifrele din tabelul cărții'] : i === n - 1 ? ['Vârf', 'Izolarea merge până la eșec'] : i === 1 ? ['Intrare', 'RPE cu 1 mai mic'] : ['Construcție', 'Seriile și RPE-ul din program'];
+  const made = (i: number): string => {
+    const from = addDays(first, 7 * (i - 1)), to = addDays(from, 6), inWeek = (date: string) => date >= from && date <= to;
+    const lifts = Object.values(state.logs).filter((l) => l.done && inWeek(l.date)).length, rides = Object.entries(state.cardio).filter(([date, m]) => m > 0 && inWeek(date)).length;
+    return lifts || rides ? `${many(lifts, 'antrenament', 'antrenamente')}${rides ? `, ${rides} cardio` : ''}` : '';
+  };
+  const row = (i: number): string => {
+    const [name, asks] = phase(i), now = i === w.week, past = i <= gone, was = made(i) || 'Fără antrenamente';
+    const [title, text] = now ? [name || 'Ești aici', asks] : past ? (name ? [name, was] : [was, '']) : i < w.week ? [made(i) || 'Sărită', ''] : [name, name === 'Construcție' ? '' : name && asks];
+    return `<li class="${past ? 'on' : now ? 'on now' : i === n ? 'light' : ''}" style="--i:${i - 1}" ${now ? 'aria-current="step"' : ''}><i></i><b class="num">${i}</b><span class="txt">${title ? `<b>${title}</b>` : ''}${text ? `<small>${text}</small>` : ''}</span></li>`;
+  };
+  return `<ol class="up" reversed>${Array.from({ length: n }, (_, k) => row(n - k)).join('')}</ol>`;
+}
+
+/** The block: where it stands, how much each muscle gets, what changed by itself, and the program behind it. */
+function blockPart(prog: Program, w: WeekPlan): string {
   const counted = MUSCLES.filter((m) => prog.volume[m].target[1] > 0);
   // one scale for all of them: the bars can be compared with each other
   const max = Math.max(...counted.flatMap((m) => [prog.volume[m].target[1], prog.volume[m].sets]));
   const vol = counted.map((m) => {
     const v = prog.volume[m];
     const ok = v.sets >= v.target[0] - 1 && v.sets <= v.target[1] + 1;
-    return `<div class="vol ${ok ? '' : 'off'}"><span class="name">${MUSCLE_NAMES[m]}</span><div class="bar"><i class="band" style="left:${(v.target[0] / max) * 100}%;width:${((v.target[1] - v.target[0]) / max) * 100}%"></i><i class="val" style="width:${(v.sets / max) * 100}%"></i></div><b>${String(v.sets).replace('.', ',')}</b></div>`;
+    return `<div class="vol ${ok ? '' : 'off'}"><span class="name">${MUSCLE_NAMES[m]}</span><div class="meter"><i class="band" style="left:${(v.target[0] / max) * 100}%;width:${((v.target[1] - v.target[0]) / max) * 100}%"></i><i class="val" style="width:${(v.sets / max) * 100}%"></i></div><b>${String(v.sets).replace('.', ',')}</b></div>`;
   }).join('');
-  const book = prog.book;
-  const block = book
-    ? 'Cifrele rămân cele din tabel în fiecare săptămână, iar aplicația îți propune o repetare sau puțină greutate în plus. A opta săptămână e mai ușoară, după capitolul 13; la două semne de oboseală, descărcarea pornește singură mai devreme.'
-    : 'Prima săptămână intri cu RPE cu 1 mai mic. Urmează construcția; în săptămâna de vârf izolarea merge până la eșec. Ultima e descărcare: cam 40% mai puține serii, RPE cu 2 mai mic.';
+  const from = situation()?.block ?? '';
+  const changes = state.auto.changes.filter((c) => (c.kind === 'swap' || c.kind === 'sets') && !c.undone && c.date >= from).reverse();
   const mine = library.pack && !state.auto.program ? '<button class="ghost small" data-letpick>Lasă aplicația să aleagă</button>' : '';
-  const source = book
-    ? `<div class="btns" data-in><a class="ghost small" href="#/bp/${book.n}">Tabelul din carte</a><a class="ghost small" href="#/books">Alege alt program</a>${mine}</div>`
-    : library.pack ? `<div class="btns" data-in><a class="ghost small" href="#/books">Programele din carte</a>${mine}</div>`
-      : '<a class="plate locked" data-in href="#/books"><b>Cartea e încuiată pe acest telefon</b><p class="hint">Cu codul ei, trec singur pe programul din carte care ți se potrivește.</p></a>';
-  const notes = [...(w.deload ? ['Săptămâna asta e descărcare: seriile, efortul și greutățile propuse sunt deja mai mici. Pleci mai odihnit în blocul următor.'] : []), ...prog.notes];
-  return `${hero('rack', prog.split.name, esc(prog.split.why.replace(/ · /g, ', ')), book ? `Programul ${book.n} din carte` : `Blocul ${w.block}`)}
-  <div class="pad">
-    ${source}
-    <section class="sect" data-in><h2>${w.deload ? 'Săptămână de descărcare' : `Săptămâna ${w.week} din ${prog.blockWeeks}`}</h2><div class="weeks" role="img" aria-label="Săptămâna ${w.week} din ${prog.blockWeeks}">${blocks}</div>
-      <p class="hint">${block}</p></section>
-    ${changedNow()}
-    <section class="sect plans"><h2 data-in>Antrenamentele</h2>${sessions}${notes.map((n) => `<p class="aside" data-in>${esc(n)}</p>`).join('')}</section>
-    <section class="sect" data-in><h2>Volum pe săptămână</h2><p class="hint">Serii grele pe grupă, față de intervalul din tabel pentru nivelul tău, arătat ca o bandă. Bicepsul și tricepsul se numără doar din izolare.</p>${vol}</section>
-    ${cardioHtml(p)}
+  const source = prog.book
+    ? `<div class="btns"><a class="ghost small" href="#/bp/${prog.book.n}">Tabelul din carte</a><a class="ghost small" href="#/books">Alege alt program</a>${mine}</div>`
+    : library.pack ? `<div class="btns"><a class="ghost small" href="#/books">Programele din carte</a>${mine}</div>`
+      : '<a class="plate locked" href="#/books"><b>Cartea e încuiată pe acest telefon</b><p class="hint">Cu codul ei, trec singur pe programul din carte care ți se potrivește.</p></a>';
+  return `<section class="sect" data-in><h2>Blocul de ${many(prog.blockWeeks, 'săptămână', 'săptămâni')}</h2>
+      <p class="hint">În fiecare săptămână îți propun o repetare sau puțină greutate în plus. La două semne de oboseală, descărcarea pornește singură mai devreme.</p>
+      ${blockLadder(prog, w)}</section>
+    <section class="sect" data-in><h2>Volum pe săptămână</h2><p class="hint">Serii grele pe grupă. Banda arată intervalul din tabel pentru nivelul tău; bicepsul și tricepsul se numără doar din izolare.</p>${vol}</section>
+    ${changes.length ? `<section class="sect" data-in><h2>Schimbat în blocul acesta</h2>${changes.map(changeHtml).join('')}</section>` : ''}
+    <section class="sect" data-in><h2>${prog.book ? `Programul ${prog.book.n} din carte` : 'Programul tău'}</h2><p class="why-in">${esc(prog.split.why.replace(/ · /g, ', '))}</p>${prog.notes.length ? `<ul class="bpoints">${prog.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}${source}</section>
     ${chapterLink(8, 'Volumul: câte serii pe săptămână')}
-    ${chapterLink(13, 'Periodizarea: blocuri și descărcări')}
-  </div>`;
+    ${chapterLink(13, 'Periodizarea: blocuri și descărcări')}`;
+}
+
+/** The parts of the screen: the end of each address, and its name. */
+const PARTS: [string, string][] = [['', 'Săptămâna'], ['cardio', 'Cardio'], ['bloc', 'Blocul']];
+
+export function programHtml(part = ''): string {
+  const prog = program(), p = state.profile;
+  if (!prog || !p) return '';
+  const w = currentWeek(), plan = weekPlan(), cardio = cardioWeek(), at = Math.max(0, PARTS.findIndex(([id]) => id === part));
+  const inside = at === 1 ? cardioPart(prog, plan, cardio, w, p) : at === 2 ? blockPart(prog, w) : weekPart(prog, w, plan, cardio);
+  const fact = (list: { done: boolean }[], name: string) => `<span><b>${list.filter((x) => x.done).length}</b> din ${list.length} ${name}</span>`;
+  return `<header class="hero slim">${heroPhoto('rack')}<div class="hero-in"><p class="over">${prog.book ? `Programul ${prog.book.n} din carte` : `Blocul ${w.block}`}, ${w.deload ? 'descărcare' : `săptămâna ${w.week} din ${prog.blockWeeks}`}</p><h1 aria-label="${esc(prog.split.name)}">${words(prog.split.name)}</h1>
+      <p class="facts">${fact(plan, 'antrenamente')}${cardio.length ? fact(cardio, 'cardio') : ''}</p></div></header>
+  <nav class="parts" aria-label="Părțile programului" style="--at:${at}"><i class="pin" aria-hidden="true"></i>${PARTS.map(([id, name], i) => `<a class="${i === at ? 'on' : ''}" href="#/program${id ? `/${id}` : ''}" data-part ${i === at ? 'aria-current="page"' : ''}>${name}</a>`).join('')}</nav>
+  <div class="pad part" data-key="part${at}" data-at="${at}">${inside}</div>`;
 }
 
 /** The swap sheet: the two substitutes of a slot, and back to the original. */

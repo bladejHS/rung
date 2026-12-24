@@ -7,10 +7,10 @@ import { linkCode } from '../logic/cloud.ts';
 import type { CardioDay } from '../logic/cardio.ts';
 import { addDays, daysBetween, mondayOf, weekdayOf } from '../logic/dates.ts';
 import { sessionTime, type Program, type SessionPlan } from '../logic/generator.ts';
-import { CARDIO_NAMES } from '../logic/profile.ts';
 import type { SessionLog } from '../logic/store.ts';
 import type { DayPlan } from '../logic/week.ts';
-import { cardioWeek, commit, count, currentWeek, DAY_NAMES, DAY_SHORT, dateRo, esc, heroPhoto, library, picture, program, render, state, TICK, toast, today, weekPlan, words } from './core.ts';
+import { cardioButton, cardioName, cardioRow, minuteRungs } from './cardio.ts';
+import { cardioWeek, commit, count, currentWeek, DAY_NAMES, DAY_SHORT, dateRo, esc, heroPhoto, library, picture, program, render, state, toast, today, weekPlan, weeksGone, words } from './core.ts';
 import { haptic } from './motion.ts';
 import { pilotCard } from './pilot.ts';
 
@@ -63,9 +63,6 @@ function tip(): string {
   return t ? page(`#/rung/${t.r.id}`, t.p, `Treapta ${t.r.n}, ${t.r.title}`) : '';
 }
 
-const cardioText = (c: CardioDay, lifting: boolean) => `${many(c.minutes, 'minut', 'minute')}, ritm ușor${lifting ? ', după greutăți' : ''}`;
-const cardioTick = (c: CardioDay) => `<button class="tick ${c.done ? 'on' : ''}" data-cardio="${c.done ? 0 : c.minutes}" aria-pressed="${c.done}" aria-label="${c.done ? 'Debifează cardio-ul' : 'Cardio făcut'}">${TICK}</button>`;
-
 /** The poster: the one thing to do today, or the one that comes next. */
 function stage(prog: Program, plan: DayPlan[], cardio: CardioDay[]): string {
   const now = plan.find((d) => d.date === today()), session = prog.sessions.find((s) => s.id === now?.id);
@@ -86,8 +83,7 @@ function stage(prog: Program, plan: DayPlan[], cardio: CardioDay[]): string {
     body = poster('Făcut azi', session.name, session.focus, `${log ? facts([[String(sets), sets === 1 ? 'serie' : 'serii'], [String(reps), reps === 1 ? 'repetare' : 'repetări']]) : ''}${log ? `<a class="ghost wide cta" href="#/session/${session.id}/${now.date}" data-carry>Vezi ce ai notat</a>` : ''}`);
   } else if (c) {
     img = 'road';
-    body = poster(c.done ? 'Făcut azi' : 'Azi, fără sală', CARDIO_NAMES[c.kind], 'Ritm ușor, constant', `${facts([[String(c.minutes), 'minute']])}
-      <button class="${c.done ? 'ghost' : 'primary'} wide cta" data-cardio="${c.done ? 0 : c.minutes}" aria-pressed="${c.done}">${c.done ? 'Făcut. Atinge ca să debifezi' : 'Am făcut cardio-ul'}</button>`);
+    body = poster(c.done ? 'Făcut azi' : 'Azi, fără sală', cardioName(c), 'Ritm ușor, constant', `${facts([[String(c.minutes), 'minute']])}${minuteRungs(c)}${cardioButton(c)}`);
   } else {
     body = poster('Azi', 'Zi liberă', 'Mușchiul se reface între antrenamente.', state.sleep[today()] == null ? '<a class="ghost wide cta" href="#/recovery" data-carry>Notează somnul de azi-noapte</a>' : '');
   }
@@ -115,10 +111,9 @@ function week(prog: Program, plan: DayPlan[], cardio: CardioDay[]): string {
   }).join('');
   const date = addDays(mon, look.day), d = plan.find((x) => x.date === date), s = prog.sessions.find((x) => x.id === d?.id), c = cardio.find((x) => x.date === date);
   const rows: string[] = [], next = nextSession(plan);
-  const cardioRow = (x: CardioDay, end: string) => `<div class="item"><span class="txt"><b>${CARDIO_NAMES[x.kind]}</b><small>${x.done ? `Făcut: ${many(x.minutes, 'minut', 'minute')}` : cardioText(x, !!s)}</small></span>${end}</div>`;
   if (date === today()) {
     // the poster already shows what is on today: here only what comes along with it, and what follows
-    if (c && s) rows.push(cardioRow(c, cardioTick(c)));
+    if (c && s) rows.push(cardioRow(c, true));
     if (next) rows.push(`<a class="item" href="#/session/${next.session.id}/${next.date}"><span class="txt"><b>${esc(next.session.name)}</b><small>Urmează ${dayOf(next.date)}: ${esc(next.session.focus.charAt(0).toLowerCase() + next.session.focus.slice(1))}</small></span><span class="end">${sessionTime(next.session)}</span></a>`);
   } else if (d && s) {
     const log = state.logs[logKey(date, s.id)], { sets, reps } = doneIn(log);
@@ -126,7 +121,7 @@ function week(prog: Program, plan: DayPlan[], cardio: CardioDay[]): string {
     const inside = `<span class="txt"><b>${esc(s.name)}</b><small>${esc(text)}</small></span><span class="end">${sessionTime(s)}</span>`;
     rows.push(d.done && !log ? `<div class="item">${inside}</div>` : `<a class="item" href="#/session/${s.id}/${date}">${inside}</a>`);
   }
-  if (c && date !== today()) rows.push(cardioRow(c, `<span class="end">${c.done ? TICK : `${c.minutes} min`}</span>`));
+  if (c && date !== today()) rows.push(cardioRow(c, !!s));
   if (!rows.length && date !== today()) rows.push('<div class="item"><span class="txt"><b>Zi liberă</b><small>Fără sală și fără cardio</small></span></div>');
   const out = plan.filter((x) => !x.date).map((x) => prog.sessions.find((y) => y.id === x.id)?.name ?? '');
   return `<section class="week" data-in data-key="week"><div class="strip" role="tablist" aria-label="Zilele săptămânii" style="--at:${look.day}"><i class="pick"></i>${strip}</div>
@@ -135,17 +130,17 @@ function week(prog: Program, plan: DayPlan[], cardio: CardioDay[]): string {
 }
 
 /** The block as a ladder: a rung for each week, the last one lighter. */
-export function climb(weeks: number, at: number): string {
-  return `<div class="climb" role="img" aria-label="Săptămâna ${at} din ${weeks}">${Array.from({ length: weeks }, (_, i) => `<b class="${i + 1 < at ? 'on' : i + 1 === at ? 'on now' : ''} ${i + 1 === weeks ? 'light' : ''}" style="--i:${i}"></b>`).join('')}</div>`;
+function climb(weeks: number, at: number, gone: number): string {
+  return `<div class="climb" role="img" aria-label="Săptămâna ${at} din ${weeks}">${Array.from({ length: weeks }, (_, i) => `<b class="${i + 1 === at ? 'on now' : i < gone ? 'on' : ''} ${i + 1 === weeks ? 'light' : ''}" style="--i:${i}"></b>`).join('')}</div>`;
 }
 
 function block(prog: Program, plan: DayPlan[], cardio: CardioDay[]): string {
   const w = currentWeek(), left = prog.blockWeeks - w.week;
   const read = state.read.filter((id) => ALL_STEPS.some((s) => s.id === id)).length;
   const row = (t: string, v: number, of: number, href: string) => `<a class="item" href="#/${href}"><span class="txt">${t}</span><span class="end"><b>${count(v)}</b> din ${of}</span></a>`;
-  return `<section class="block" data-in data-key="block">${climb(prog.blockWeeks, w.week)}<div class="block-in"><h2>${w.deload ? 'Săptămână de descărcare' : `Săptămâna ${w.week} din ${prog.blockWeeks}`}</h2>
+  return `<section class="block" data-in data-key="block">${climb(prog.blockWeeks, w.week, weeksGone())}<div class="block-in"><h2>${w.deload ? 'Săptămână de descărcare' : `Săptămâna ${w.week} din ${prog.blockWeeks}`}</h2>
       <p class="hint">${w.deload ? 'Mai puține serii, greutăți mai mici.' : left === 1 ? 'Urmează descărcarea.' : `Descărcarea vine peste ${many(left, 'săptămână', 'săptămâni')}.`}</p>
-      ${row('Antrenamente', plan.filter((d) => d.done).length, prog.sessions.length, 'program')}${cardio.length ? row('Cardio', cardio.filter((c) => c.done).length, cardio.length, 'program') : ''}${row('Trepte citite', read, ALL_STEPS.length, 'ladder')}</div></section>`;
+      ${row('Antrenamente', plan.filter((d) => d.done).length, prog.sessions.length, 'program')}${cardio.length ? row('Cardio', cardio.filter((c) => c.done).length, cardio.length, 'program/cardio') : ''}${row('Trepte citite', read, ALL_STEPS.length, 'ladder')}</div></section>`;
 }
 
 /** What only the user can do, said when it is due: the month's photos, once they started taking them, and the backup. */
@@ -177,12 +172,6 @@ export function saveWhy(form: HTMLFormElement): void {
   if (!state.profile || !why) { toast('Scrie câteva cuvinte.'); return; }
   state.profile.why = why;
   commit(); toast('Păstrat. Îl schimbi din chestionar.'); render();
-}
-
-export function markCardio(minutes: number): void {
-  if (minutes > 0) state.cardio[today()] = minutes;
-  else delete state.cardio[today()];
-  commit(); haptic(minutes > 0 ? 'success' : 'light'); toast(minutes > 0 ? 'Cardio făcut.' : 'Cardio debifat.'); render();
 }
 
 /** The mark: a ladder with ten rungs, drawn one by one in the opening. */

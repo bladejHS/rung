@@ -9,7 +9,9 @@ import { pilot } from './pilot.ts';
 
 const PACK_URL = `${import.meta.env.BASE_URL}book.enc`;
 const PHOTOS: Record<number, string> = { 1: 'handstand', 2: 'night', 3: 'runner', 4: 'balance', 5: 'rack', 6: 'gloves', 7: 'plate', 8: 'barbell', 9: 'lanes', 10: 'plate', 11: 'ridge', 12: 'handstand', 13: 'turf', 14: 'forest', 15: 'boxer', 16: 'watch', 17: 'balance' };
-const ROUTES: Record<string, string> = { quiz: 'Chestionar', ladder: 'Scara', books: 'Programele din carte', recovery: 'Recuperare', program: 'Program', home: 'Azi', progress: 'Progres', technique: 'Tehnică', auto: 'Pilot automat' };
+const ROUTES: Record<string, string> = { quiz: 'Chestionar', ladder: 'Scara', books: 'Programele din carte', recovery: 'Recuperare', program: 'Program', home: 'Azi', progress: 'Progres', technique: 'Tehnică', auto: 'Pilot automat', 'program/cardio': 'Program, Cardio', 'program/bloc': 'Program, Blocul' };
+/** The pack knows the screens, not the parts of Program: these two sections speak of one part. */
+const PART_OF: Record<string, string> = { 'b8.5': 'program/bloc', 'b14.22': 'program/cardio' };
 
 export const chapterRef = (n: number, page = '') => `Capitolul ${n}${page ? `, p. ${page.replace('-', '–')}` : ''}`;
 const sectionId = (chapter: number, section: number) => `b${chapter}.${section}`;
@@ -92,11 +94,14 @@ export function checklistHtml(x: BookChecklist): string {
   return `<p class="hint">${esc(x.m.charAt(0).toUpperCase() + x.m.slice(1))}</p><ol class="checks">${x.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>${x.notes.map((n) => `<p class="focus">${esc(n)}</p>`).join('')}`;
 }
 
-function item(i: BookItem): string {
+function item(i: BookItem, section: string): string {
   switch (i.k) {
     case 'p': return `<li>${esc(i.t)}</li>`;
     case 't': return table(i.t, i.rows);
-    case 'r': return `<a class="applies" href="#/${i.to}"><small>În aplicație, la ${esc(ROUTES[i.to] ?? '')}</small>${esc(i.t)}</a>`;
+    case 'r': {
+      const to = PART_OF[section] ?? i.to;
+      return `<a class="applies" href="#/${to}"><small>În aplicație, la ${esc(ROUTES[to] ?? '')}</small>${esc(i.t)}</a>`;
+    }
     case 'x': {
       const own = i.ids.map((id) => exerciseById(id)).filter((e) => e != null)[0];
       return `<details class="fold"><summary><span class="txt"><b>${esc(i.en)}</b><small>p. ${esc(i.page)}</small></span>${CHEVRON}</summary>${checklistHtml(i)}${own ? `<a class="link" href="#/ex/${own.id}">Exercițiul în bibliotecă</a>` : ''}</details>`;
@@ -105,12 +110,12 @@ function item(i: BookItem): string {
 }
 
 /** Points in a row share one list; tables and links stand between them. */
-function items(list: BookItem[]): string {
+function items(list: BookItem[], section: string): string {
   let out = '', open = false;
   for (const i of list) {
     if (i.k === 'p' && !open) { out += '<ul class="bpoints">'; open = true; }
     if (i.k !== 'p' && open) { out += '</ul>'; open = false; }
-    out += item(i);
+    out += item(i, section);
   }
   return open ? `${out}</ul>` : out;
 }
@@ -125,7 +130,7 @@ export function chapterHtml(arg: string, sectionArg?: string): string {
   const prev = pack.chapters[at - 1], next = pack.chapters[at + 1];
   const photoOf = (n: number) => PHOTOS[n] ?? 'forest';
   const section = (s: BookSection) => `<details class="bsec" data-in id="s-${s.i}" data-sec="${sectionId(c.n, s.i)}" ${s.i === open ? 'open' : ''}>
-      <summary><span class="txt"><b>${esc(s.t)}</b><small>${esc([s.en === s.t ? '' : s.en, /\d/.test(s.page) ? `p. ${s.page.replace('-', '–')}` : ''].filter(Boolean).join(', '))}</small></span>${CHEVRON}</summary><div class="bbody">${items(s.items)}</div></details>`;
+      <summary><span class="txt"><b>${esc(s.t)}</b><small>${esc([s.en === s.t ? '' : s.en, /\d/.test(s.page) ? `p. ${s.page.replace('-', '–')}` : ''].filter(Boolean).join(', '))}</small></span>${CHEVRON}</summary><div class="bbody">${items(s.items, sectionId(c.n, s.i))}</div></details>`;
   return `${hero(photoOf(c.n), c.t, esc(c.en), c.n > 16 ? 'Carte bonus' : chapterRef(c.n, c.pages))}
   <div class="pad">${c.n === 15 ? '<a class="primary wide" data-in href="#/books">Deschide cele 20 de programe</a>' : ''}
     ${c.sections.length > 1 ? `<div class="row bsecs" data-in><span class="hint">${c.sections.length} secțiuni</span><button class="link" data-openall>Deschide toate</button></div>` : ''}

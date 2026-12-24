@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { answer, applyMove, canUndo, decide, follow, followFood, freshAuto, pickProgram, signsNow, stalls, undoChange, withShifts, type Situation } from './autopilot.ts';
 import type { BookPack } from './book.ts';
-import { cardioCount, cardioMinutes, planCardio } from './cardio.ts';
+import { cardioCount, cardioMinutes, cardioRise, planCardio } from './cardio.ts';
 import { addDays, mondayOf } from './dates.ts';
 import { blockStart, generate, weekOf, type Program, type SessionPlan } from './generator.ts';
 import { blankProfile, defaultWeekdays, type Profile } from './profile.ts';
@@ -318,6 +318,8 @@ test('cardio goes on free days first, never the day of or before the legs when t
   assert.equal(cardioMinutes('fatloss', { week: 12, deload: false }, false), 60);
   assert.equal(cardioMinutes('muscle', { week: 7, deload: false }, false), 45);
   assert.equal(cardioMinutes('muscle', { week: 7, deload: true }, false), 30);
+  assert.deepEqual(cardioRise('muscle', 6), [30, 35, 40, 45, 45, 30], 'a rung a week up to 45, then down for the deload');
+  assert.deepEqual(cardioRise('fatloss', 8), [30, 35, 40, 45, 50, 55, 60, 30]);
   const training = [{ date: '2027-01-04', legs: false }, { date: '2027-01-05', legs: true }, { date: '2027-01-07', legs: false }, { date: '2027-01-08', legs: true }];
   const list = planCardio({ ...p, goal: 'muscle' }, training, START, START, {}, w, false);
   assert.equal(list.length, 3);

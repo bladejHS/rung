@@ -1,7 +1,8 @@
 /* RUNG: routing with the way back, the bars, the sheet, the opening, and one delegated listener for every screen. */
 import './styles.css';
 import { go, render, route, setRenderer, state, today } from './ui/core.ts';
-import { homeHtml, markCardio, pickDay, saveWhy, SECTIONS, tile } from './ui/home.ts';
+import { homeHtml, pickDay, saveWhy, SECTIONS, tile } from './ui/home.ts';
+import { markCardio } from './ui/cardio.ts';
 import { quizBind, quizHtml } from './ui/quiz.ts';
 import { pickSwap, programHtml, swapSheet } from './ui/program.ts';
 import { addRest, keepAwake, rate, sessionBind, sessionHtml, stopRest } from './ui/session.ts';
@@ -74,6 +75,15 @@ let shown = '', address = '', drawnOn = '';
 /** A tile is lending its photo to the screen being opened. */
 let lent = false;
 
+const partOf = () => Number(app?.querySelector<HTMLElement>('.part')?.dataset['at'] ?? 0);
+/** A new part slides in from its own side; scrolled further down, it starts right under its bar. */
+function turnPart(was: number): void {
+  const part = app?.querySelector<HTMLElement>('.part'), head = app?.querySelector<HTMLElement>('.hero');
+  part?.style.setProperty('--dir', String(Math.sign(partOf() - was)));
+  part?.classList.add('turn');
+  if (head && bar) scrollTo({ top: Math.min(scrollY, head.offsetHeight - bar.offsetHeight) });
+}
+
 function view(way: Way = 'none', top = 0): void {
   if (!app) return;
   const [name = 'home', a, b] = route();
@@ -86,14 +96,18 @@ function view(way: Way = 'none', top = 0): void {
   const from = address, before = shown;
   shown = name; address = location.hash; drawnOn = today();
   const html: Record<string, () => string> = {
-    quiz: quizHtml, home: homeHtml, program: programHtml, ladder: ladderHtml, technique: techniqueHtml,
+    quiz: quizHtml, home: homeHtml, program: () => programHtml(a), ladder: ladderHtml, technique: techniqueHtml,
     progress: progressHtml, recovery: recoveryHtml, auto: pilotHtml, settings: settingsHtml,
     session: () => sessionHtml(a ?? '', b), rung: () => rungHtml(a ?? ''), ex: () => exerciseHtml(a ?? ''),
     cartea: chaptersHtml, cap: () => chapterHtml(a ?? '', b), books: programsHtml, bp: () => bookProgramHtml(a ?? ''),
   };
   const inner = whole((html[name] ?? homeHtml)()), live = app.firstElementChild;
-  if (live && from === address) {
+  // from one part of Program to another the header stays, and only what lies under it changes
+  const turned = name === 'program' && before === 'program' && from !== address;
+  if (live && (from === address || turned)) {
+    const was = partOf();
     patch(live, inner);
+    if (turned) turnPart(was);
     paintBars(name); watch(app); scrolled();
     return;
   }
@@ -142,7 +156,7 @@ document.addEventListener('click', (ev) => {
   if (box instanceof HTMLDetailsElement) { ev.preventDefault(); fold(box); return; }
   const link = t.closest<HTMLAnchorElement>('a[data-carry]');
   if (link) lent = link.getAttribute('href') !== location.hash && carry(link);
-  const el = t.closest<HTMLElement>('[data-back],[data-more],[data-close],[data-day],[data-swap],[data-pick],[data-pillar],[data-photo],[data-rest],[data-rate],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud]');
+  const el = t.closest<HTMLElement>('[data-back],[data-more],[data-close],[data-day],[data-swap],[data-pick],[data-pillar],[data-photo],[data-rest],[data-rate],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud],[data-part]');
   if (!el) return;
   const d = el.dataset;
   if (d['back'] != null) { back(); return; }
@@ -153,6 +167,15 @@ document.addEventListener('click', (ev) => {
     return;
   }
   if (d['close'] != null) { closeSheet(); return; }
+  if (d['part'] != null) {
+    ev.preventDefault();
+    const to = el.getAttribute('href');
+    if (!to || to === location.hash) return;
+    // the parts are one place on the way back, not three
+    history.replaceState({ i: at }, '', to);
+    haptic(); view();
+    return;
+  }
   if (d['day'] != null) { pickDay(Number(d['day'])); return; }
   if (d['swap']) { openSheet(swapSheet(d['swap'])); return; }
   if (d['pick'] != null) { pickSwap(d['pick']); return; }
