@@ -17,7 +17,8 @@ import { bookProgramHtml, followSheet, programsHtml, setFilter, submitFollow } f
 import { cloudAction, cloudInit } from './ui/cloud.ts';
 import { letPilotPick, pilot, pilotHtml, undo } from './ui/pilot.ts';
 import { importBackup, saveBodyKg, settingsAction, settingsHtml } from './ui/settings.ts';
-import { carry, change, dragSheet, fold, followScroll, glides, haptic, patch, scrolled, scrub, still, watch, type Way } from './ui/motion.ts';
+import { opening } from './ui/opening.ts';
+import { carry, change, dragSheet, fold, followScroll, glides, haptic, patch, scrolled, scrub, watch, type Way } from './ui/motion.ts';
 
 const app = document.getElementById('app');
 const nav = document.getElementById('nav');
@@ -159,7 +160,7 @@ document.addEventListener('click', (ev) => {
   if (box instanceof HTMLDetailsElement) { ev.preventDefault(); fold(box); return; }
   const link = t.closest<HTMLAnchorElement>('a[data-carry]');
   if (link) lent = link.getAttribute('href') !== location.hash && carry(link);
-  const el = t.closest<HTMLElement>('[data-back],[data-leave],[data-more],[data-close],[data-day],[data-swap],[data-pick],[data-tech],[data-pillar],[data-photo],[data-rest],[data-rate],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud],[data-part]');
+  const el = t.closest<HTMLElement>('[data-back],[data-leave],[data-more],[data-close],[data-day],[data-swap],[data-pick],[data-tech],[data-pillar],[data-photo],[data-rest],[data-rate],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud],[data-part],[data-film]');
   if (!el) return;
   const d = el.dataset;
   if (d['back'] != null) { back(); return; }
@@ -172,6 +173,7 @@ document.addEventListener('click', (ev) => {
     return;
   }
   if (d['close'] != null) { closeSheet(); return; }
+  if (d['film'] != null) { opening(true); go('home'); return; }
   if (d['part'] != null) {
     ev.preventDefault();
     const to = el.getAttribute('href');
@@ -246,27 +248,6 @@ document.addEventListener('toggle', (ev) => {
 }, true);
 
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeSheet(); });
-
-/** The opening: ten rungs climb between their rails, then stretch across the whole screen and open onto Azi like slats.
- *  Once a day; short and skippable. */
-function opening(): void {
-  const el = document.getElementById('opening');
-  if (!el) return;
-  const key = 'rung:opened', day = new Date().toDateString();
-  let seen = false;
-  try { seen = localStorage.getItem(key) === day; localStorage.setItem(key, day); } catch { seen = false; }
-  if (seen || still()) { el.remove(); return; }
-  el.innerHTML = `${Array.from({ length: 10 }, (_, i) => `<i style="--i:${i}"><b></b></i>`).join('')}<span class="op-rail"></span><span class="op-rail right"></span><strong>${[...'RUNG'].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</strong>`;
-  document.body.classList.add('opening');
-  const done = () => {
-    if (el.classList.contains('out')) return;
-    el.classList.add('out');
-    document.body.classList.remove('opening');
-    window.setTimeout(() => el.remove(), 1000);
-  };
-  el.addEventListener('click', done, { once: true });
-  window.setTimeout(done, 1900);
-}
 
 // left open overnight: the new day gets its own plan; opened again in the evening, Azi has the review of the day. In a
 // session only the screen lock is taken back.

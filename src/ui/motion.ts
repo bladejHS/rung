@@ -91,8 +91,8 @@ export const scrolled = () => paintScroll();
 // ---- from one screen to the next
 export type Way = 'tab-next' | 'tab-prev' | 'in' | 'back' | 'none';
 
-/** Whether the browser can move from one screen to the next; without it the new screen simply opens. */
-export const glides = (way: Way) => way !== 'none' && !still() && 'startViewTransition' in document && document.visibilityState === 'visible';
+/** Whether the browser can move from one screen to the next; without it, and under the opening, the new screen simply opens. */
+export const glides = (way: Way) => way !== 'none' && !still() && !document.body.classList.contains('opening') && 'startViewTransition' in document && document.visibilityState === 'visible';
 
 /** Ten bands, the lowest first, each growing up from its own foot: the new photo opens over the old one rung by rung. */
 function rungFrames(): Keyframe[] {

@@ -153,6 +153,8 @@ export const render = () => renderer();
 
 let toastTimer = 0;
 export function toast(text: string): void {
+  // under the opening nobody would see it
+  if (document.getElementById('opening')) { window.setTimeout(() => toast(text), 300); return; }
   const el = document.getElementById('toast');
   if (!el) return;
   el.textContent = text;
