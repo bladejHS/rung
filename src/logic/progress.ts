@@ -75,7 +75,7 @@ export function suggestNext(e: Exercise, rx: Prescription, last: SetLog[] | unde
   const range = `${lo}–${hi}`;
   const sets = (last ?? []).filter((x) => x.reps > 0);
   if (!sets.length) {
-    if (e.body) return { kg: null, reps: range, why: 'first', note: `Prima dată: doar cu greutatea corpului. Dacă nu ies ${lo} repetări curate, ${e.pattern === 'vPull' ? 'ajută-te cu o bandă elastică trecută peste bară' : 'ia o variantă mai ușoară'}.` };
+    if (e.body || (e.step === 0 && !e.timed)) return { kg: null, reps: range, why: 'first', note: `Prima dată: doar cu greutatea corpului. Dacă nu ies ${lo} repetări curate, ${e.pattern === 'vPull' ? 'ajută-te cu o bandă elastică trecută peste bară' : 'ia o variantă mai ușoară'}.` };
     return { kg: null, reps: range, why: 'first', note: e.assisted
       ? 'Prima dată: alege un ajutor cu care ești sigur că faci repetările curat. Kilogramele aparatului te ajută, deci progresul înseamnă mai puține.'
       : 'Prima dată: alege o greutate cu care ești sigur că faci repetările curat. Dacă la ultima serie îți mai rămân 2–3 repetări, urci data viitoare.' };

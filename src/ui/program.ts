@@ -1,7 +1,7 @@
 /* Program, in three parts under one header: the week day by day, with the weights and the cardio where they fall; the
    cardio (ui/cardio.ts); and the block, with everything that shapes it: its weeks, the volume against Table 8.1, what the
    autopilot changed and where the program comes from. Each part has its own address. Also the swap sheet. */
-import { exerciseById, MUSCLE_NAMES, MUSCLES, type Exercise } from '../data/exercises.ts';
+import { exerciseById, extraSubs, MUSCLE_NAMES, MUSCLES, type Exercise } from '../data/exercises.ts';
 import { TECHNIQUES } from '../data/techniques.ts';
 import { many } from '../logic/autopilot.ts';
 import type { CardioDay } from '../logic/cardio.ts';
@@ -136,12 +136,13 @@ export function swapSheet(slotKey: string): string {
   const cur = exerciseById(x.exerciseId);
   // one log line per exercise and day: an exercise already in the session is not offered
   const day = prog?.sessions.find((s) => s.exercises.includes(x))?.exercises.map((y) => y.exerciseId) ?? [];
-  const opts = x.subs.filter((id) => !day.includes(id)).map((id) => exerciseById(id)).filter((e) => e != null);
+  const extra = cur ? extraSubs(cur).filter((id) => !x.subs.includes(id) && !day.includes(id)) : [];
+  const opts = [...x.subs, ...extra].filter((id) => !day.includes(id)).map((id) => exerciseById(id)).filter((e) => e != null);
   const about = (e: Exercise) => {
     const why = state.profile ? whyNot(e, state.profile) : '';
     return why ? `${why.charAt(0).toUpperCase()}${why.slice(1)}.` : e.cues[0] ?? '';
   };
-  return `<div class="sheet-in"><h2>Schimbă ${esc(cur?.name ?? '')}</h2><p class="hint">${x.book ? 'Înlocuirile sunt cele din tabelul cărții.' : 'Același tipar de mișcare, aceleași serii și repetări.'} Schimbi doar dacă ceva doare, nu ai aparatul sau nu îți place: exercițiul ales se ține măcar o lună.</p>
+  return `<div class="sheet-in"><h2>Schimbă ${esc(cur?.name ?? '')}</h2><p class="hint">${x.book ? `Înlocuirile sunt cele din tabelul cărții${extra.length ? `, plus ${extra.map((id) => exerciseById(id)?.name ?? '').join(', ')}, adăugat de tine` : ''}.` : 'Același tipar de mișcare, aceleași serii și repetări.'} Schimbi doar dacă ceva doare, nu ai aparatul sau nu îți place: exercițiul ales se ține măcar o lună.</p>
     ${opts.map((e) => `<button class="item" data-pick="${slotKey}|${e.id}"><span class="txt"><b>${esc(e.name)}</b><small>${esc(about(e))}</small></span><span class="end">${SWAP}</span></button>`).join('')}
     ${state.swaps[slotKey] ? `<button class="ghost wide" data-pick="${slotKey}|">${x.book ? 'Revino la varianta dinainte' : 'Revino la alegerea aplicației'}</button>` : ''}
     <button class="ghost wide" data-close>Renunță</button></div>`;

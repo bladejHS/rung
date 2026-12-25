@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checklistFor, cleanCode, keepWhole, openPack, parsePack, searchBook, type BookPack, type BookRow } from './book.ts';
-import { EXERCISES } from '../data/exercises.ts';
+import { EXERCISES, exerciseById, extraSubs } from '../data/exercises.ts';
 import { bookWeekdays, choices, dayName, fromBook, pair, recommend, show } from './bookprogram.ts';
 import { forWeek } from './generator.ts';
 import { blankProfile, type Profile } from './profile.ts';
@@ -111,6 +111,16 @@ test('a row nothing can stand in for is left out, and its superset partner is do
   const prog = fromBook(b, bare, {}, [0]);
   assert.deepEqual(prog.sessions[0]?.exercises.map((x) => [x.exerciseId, x.superset]), [['plank', null]]);
   assert.match(prog.notes.at(-1) ?? '', /1 exercițiu e scos/);
+});
+
+test('the dragon flag stands in for lower abs only when picked by hand, with its own reps', () => {
+  const b = { ...pack.programs[0]!, days: [{ name: 'Lower #1', time: '60', rest: '2-3', rows: [row({ en: 'Roman Chair Leg Raise', id: 'chair_leg_raise', s1id: 'hanging_leg_raise', s2id: 'leg_raise', reps: '10-20' })] }] };
+  assert.deepEqual(extraSubs(exerciseById('chair_leg_raise')!), ['dragon_flag']);
+  assert.deepEqual(extraSubs(exerciseById('cable_crunch')!), []);
+  const own = fromBook(b, free, {}, [0]).sessions[0]!.exercises[0]!;
+  assert.deepEqual([own.exerciseId, own.subs, own.reps], ['chair_leg_raise', ['hanging_leg_raise', 'leg_raise'], [10, 20]]);
+  const mine = fromBook(b, { ...free, weightKg: 120 }, { [own.slotKey]: 'dragon_flag' }, [0]).sessions[0]!.exercises[0]!;
+  assert.deepEqual([mine.exerciseId, mine.reps, mine.book?.reps, mine.subs[0]], ['dragon_flag', [5, 10], '5–10', 'chair_leg_raise']);
 });
 
 test('weak points get a set more on isolation work, up to a fifth of the group, from the intermediate level', () => {

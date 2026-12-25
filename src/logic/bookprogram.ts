@@ -109,8 +109,8 @@ export function choices(day: BookDay, p: Profile, picked: (row: number) => strin
 
 function planned(r: BookRow, c: Choice, slotKey: string, first: boolean, p: Profile): PlannedExercise {
   const wu = pair(r.wu), timedRow = /s$/.test(r.reps);
-  const reps: [number, number] = c.e.timed && !timedRow ? [15, 60] : timedRow && !c.e.timed ? [10, 15] : pair(r.reps);
-  const repsText = c.e.timed && !timedRow ? '15–60 s' : timedRow && !c.e.timed ? '10–15' : show(r.reps);
+  const reps: [number, number] = c.e.reps ?? (c.e.timed && !timedRow ? [15, 60] : timedRow && !c.e.timed ? [10, 15] : pair(r.reps));
+  const repsText = c.e.reps ? c.e.reps.join('–') : c.e.timed && !timedRow ? '15–60 s' : timedRow && !c.e.timed ? '10–15' : show(r.reps);
   return {
     slotKey, exerciseId: c.e.id, role: c.e.tier, sets: r.ws, reps, earlyRpe: middle(r.early), lastRpe: middle(r.last), rest: restMinutes(r.rest),
     warmups: first ? wu[1] : wu[0], technique: technique(r, c.e, p), superset: r.ss || null,

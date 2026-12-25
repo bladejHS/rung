@@ -32,6 +32,8 @@ export interface Exercise {
   step: number;
   /** Held for seconds, not counted in reps. */
   timed?: boolean;
+  /** Its own rep range, where the one of the row it stands in for is out of reach. */
+  reps?: [number, number];
   /** The share of the body lifted on top of any plates: pull-ups, dips, push-ups. */
   body?: number;
   /** The machine's plates help instead of resisting: fewer kg is harder. */
@@ -222,6 +224,8 @@ export const EXERCISES: Exercise[] = [
     cues: ['La început 3–4 menținute de 10–15 s.', 'Treci mai departe când ții 60 s într-o singură serie.', 'Fesierii și abdomenul strânse.'] }),
   ex({ id: 'llpt_plank', name: 'Long-Lever Pelvic Tilt Plank', pattern: 'abs', tier: 'isolation', equipment: ['bodyweight'], targets: { abs: 1 }, step: 0, timed: true, techniques: [],
     cues: ['Coatele puse mai în față decât la Plank.', 'Bazinul răsucit spre coaste, fesierii strânși.', 'Mult mai grea: câteva zeci de secunde ajung.'] }),
+  ex({ id: 'dragon_flag', name: 'Dragon Flag', pattern: 'abs', tier: 'isolation', equipment: ['bench'], targets: { abs: 1 }, step: 0, reps: [5, 10], techniques: [],
+    cues: ['Culcat pe bancă, te ții ferm de ea în spatele capului; sprijinul e pe partea de sus a spatelui, nu pe gât.', 'Corpul drept de la umeri la glezne, fesierii și abdomenul strânse.', 'Cobori încet, cam 3 secunde, și te oprești înainte să se arcuiască spatele jos.', 'Mai ușor: genunchii la piept, apoi un picior întins, sau doar coborârea.', 'Dacă te doare spatele jos, revii la Reverse Crunch.'] }),
   ex({ id: 'db_shrug', name: 'Dumbbell Shrug', pattern: 'traps', tier: 'isolation', equipment: ['db'], targets: { traps: 1 }, step: 2, techniques: ['cheat', 'drop', 'myo'],
     cues: ['Pauză sus.', '1–2 secunde în întindere jos.', 'Curelele ajută la greutăți mari.'], focus: 'Strânge sus, întinde jos.' }),
   ex({ id: 'bb_shrug', name: 'Barbell Shrug', pattern: 'traps', tier: 'isolation', equipment: ['barbell'], targets: { traps: 1 }, step: 2.5, techniques: ['cheat', 'myo'],
@@ -241,6 +245,13 @@ const byId = new Map(EXERCISES.map((e) => [e.id, e]));
 export function exerciseById(id: string): Exercise | undefined {
   return byId.get(id);
 }
+
+/** The abs work that curls the pelvis up. */
+const LOWER_ABS = ['chair_leg_raise', 'hanging_leg_raise', 'leg_raise', 'reverse_crunch', 'dragon_flag'];
+export const isLowerAbs = (e: Exercise) => LOWER_ABS.includes(e.id);
+
+/** Stand-ins the user asked for (2026-12-25), next to the printed ones. Only a tap picks them, never the autopilot. */
+export const extraSubs = (e: Exercise): string[] => (isLowerAbs(e) && e.id !== 'dragon_flag' ? ['dragon_flag'] : []);
 
 export const MUSCLE_NAMES: Record<Muscle, string> = {
   chest: 'Piept', back: 'Spate', sideDelts: 'Umeri laterali', rearDelts: 'Umeri posteriori', quads: 'Cvadricepși',

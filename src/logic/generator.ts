@@ -97,7 +97,7 @@ export function volumeTargets(p: Pick<Profile, 'level' | 'minutes' | 'weak'>): R
 const PAIN_AVOID: Record<Pain, string[]> = {
   shoulder: ['ohp', 'dip', 'bench', 'incline_bench', 'skull_crusher', 'bb_upright_row', 'cable_upright_row', 'db_pullover'],
   elbow: ['skull_crusher', 'db_skull', 'ez_curl', 'bb_curl', 'db_oh_ext'],
-  lowback: ['deadlift', 'barbell_row', 'pendlay_row', 'good_morning', 'back_squat', 'front_squat', 'back_ext', 'bb_lunge'],
+  lowback: ['deadlift', 'barbell_row', 'pendlay_row', 'good_morning', 'back_squat', 'front_squat', 'back_ext', 'bb_lunge', 'dragon_flag'],
   knee: ['bulgarian', 'db_lunge', 'bb_lunge', 'nordic', 'ghr', 'front_squat', 'back_squat'],
   hip: ['deadlift', 'bulgarian', 'db_lunge', 'bb_lunge'],
 };
@@ -106,7 +106,7 @@ type Limits = Pick<Profile, 'equipment' | 'noAxial' | 'kneeSensitive' | 'avoid' 
 
 /** From this body weight up, the lifts that move the whole body start too heavy for almost anyone. */
 const HEAVY = 100;
-const WHOLE_BODY = ['pull_up', 'chin_up', 'dip', 'ghr', 'nordic', 'hanging_leg_raise'];
+const WHOLE_BODY = ['pull_up', 'chin_up', 'dip', 'ghr', 'nordic', 'hanging_leg_raise', 'dragon_flag'];
 
 /** Too heavy to start with: chapter 4 sends whoever cannot do pull-ups yet to the machine. Without machines or cables
  *  there is nothing lighter to send them to, so it stays. */
@@ -287,6 +287,7 @@ export function generate(p: Profile, swaps: Record<string, string> = {}): Progra
         slotKey, exerciseId: id, role: slot.role, sets: slot.sets, technique: null,
         subs: [pick.id, ...pick.subs].filter((x) => x !== id).slice(0, 2), superset: slot.pair ?? null,
         ...prescribe(e, slot.role, p.goal, p.level),
+        ...(e.reps ? { reps: e.reps } : {}),
       });
     });
     // a weak point goes first among the isolation work (rung 2: weak points earlier in the session)

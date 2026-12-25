@@ -1,7 +1,7 @@
 /* Tehnică: the exercise library with its checklists (rung 1), the cues of rung 4, the 1RM calculator with its two tests
    (rung 7), and the pillar of the Pain-Free Performance bonus chapters: the four-step bracing sequence and the tension
    dimmer. */
-import { EXERCISES, exerciseById, MUSCLE_NAMES, MUSCLES, type Exercise, type Pattern } from '../data/exercises.ts';
+import { EXERCISES, exerciseById, isLowerAbs, MUSCLE_NAMES, MUSCLES, type Exercise, type Pattern } from '../data/exercises.ts';
 import { usable } from '../logic/generator.ts';
 import { bestE1rm, e1rm, historyOf, maxTests, PCT_TABLE, type TestStep } from '../logic/progress.ts';
 import { techniqueSection } from './advanced.ts';
@@ -118,7 +118,7 @@ export function exerciseHtml(id: string): string {
   // with the body in the load, shares of the maximum say nothing about the plates
   const last = e.body || e.assisted ? undefined : historyOf(e, Object.values(state.logs), 0).at(-1);
   const best = last ? bestE1rm(last.sets) : 0;
-  const subs = EXERCISES.filter((x) => x.pattern === e.pattern && x.id !== e.id).slice(0, 4);
+  const subs = EXERCISES.filter((x) => x.pattern === e.pattern && x.id !== e.id).sort((a, b) => (isLowerAbs(e) ? Number(isLowerAbs(b)) - Number(isLowerAbs(a)) : 0)).slice(0, 4);
   const tempo = `${e.focus ? `<p class="focus">${esc(e.focus)}</p>` : ''}<p class="hint">${e.timed ? 'Respiri scurt, fără să pierzi tensiunea din trunchi.' : 'Inspiri la coborâre, expiri la urcare. Coborârea controlată, 1–3 secunde; aceeași amplitudine la orice greutate.'}</p>`;
   return `${hero(photoOf(e), e.name, esc(musclesOf(e)))}
   <div class="pad">
