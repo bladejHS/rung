@@ -2,7 +2,7 @@
    (rung 2), sets toward the weekly volume of Table 8.1 (rung 5), reps, RPE and rest from the goal (rungs 3, 7, 8),
    techniques on the last set from the intermediate level (rung 9), and a block that ends in a deload (rung 10).
    Pure: the same answers always give the same program. */
-import { byHandOnly, byMuscle, EXERCISES, exerciseById, MUSCLES, type Equipment, type Exercise, type Muscle, type Technique } from '../data/exercises.ts';
+import { byHandOnly, byMuscle, EXERCISES, exerciseById, MUSCLE_NAMES, MUSCLES, type Equipment, type Exercise, type Muscle, type Technique } from '../data/exercises.ts';
 import { addDays } from './dates.ts';
 import { PAIN_NAMES, type Goal, type Level, type Pain, type Profile } from './profile.ts';
 import { ownTechnique } from './techniques.ts';
@@ -208,12 +208,13 @@ export function prescribe(e: Exercise, role: Role, goal: Goal, level: Level): Pr
 /** Beginners start on machines and cables (chapter 15): stable, easy to learn, light on warm-ups. */
 const beginnerRank = (e: Exercise) => (e.equipment.includes('machine') || e.equipment.includes('cable') ? 0 : e.equipment.includes('db') ? 1 : 2);
 
-function pickExercise(slot: Slot, p: Profile, used: Set<string>): { id: string; subs: string[] } | null {
-  const ok = slot.options.map((id) => exerciseById(id)).filter((e): e is Exercise => !!e && usable(e, p));
+/** The exercise of a slot, `here` being those the session already has, and what could stand in for it, the closest first. */
+function pickExercise(slot: Slot, p: Profile, used: Set<string>, here: Set<string>): { id: string; others: string[] } | null {
+  const ok = slot.options.map((id) => exerciseById(id)).filter((e): e is Exercise => !!e && usable(e, p) && !here.has(e.id));
   if (p.level === 'beginner') ok.sort((a, b) => beginnerRank(a) - beginnerRank(b));
   if (!ok.length) {
     const pattern = exerciseById(slot.options[0]!)?.pattern;
-    const fallback = EXERCISES.filter((e) => e.pattern === pattern && !byHandOnly(e) && usable(e, p));
+    const fallback = EXERCISES.filter((e) => e.pattern === pattern && !byHandOnly(e) && usable(e, p) && !here.has(e.id));
     if (!fallback.length) return null;
     ok.push(...fallback);
   }
@@ -224,11 +225,15 @@ function pickExercise(slot: Slot, p: Profile, used: Set<string>): { id: string; 
   ok.sort((a, b) => light(a) - light(b));
   const best = rank(ok[0]!);
   const fresh = ok.find((e) => rank(e) === best && !used.has(e.id)) ?? ok[0]!;
-  const subs = ok.filter((e) => e.id !== fresh.id).slice(0, 2).map((e) => e.id);
-  if (subs.length < 2) {
-    for (const e of EXERCISES) if (subs.length < 2 && e.pattern === fresh.pattern && !byHandOnly(e) && e.id !== fresh.id && !subs.includes(e.id) && usable(e, p)) subs.push(e.id);
-  }
-  return { id: fresh.id, subs };
+  const alike = EXERCISES.filter((e) => e.pattern === fresh.pattern && !byHandOnly(e) && usable(e, p));
+  return { id: fresh.id, others: [...new Set([...ok, ...alike].map((e) => e.id))].filter((id) => id !== fresh.id) };
+}
+
+/** A rest as it is said: under a minute in seconds, as between the halves of a superset. */
+export function restOf(x: PlannedExercise): { value: string; unit: 'min' | 's' } {
+  const [lo, hi] = x.rest, printed = /^(.*?) ?(min|s)$/.exec(x.book?.rest ?? '');
+  if (x.book) return { value: printed?.[1] ?? x.book.rest, unit: printed?.[2] === 's' ? 's' : 'min' };
+  return hi <= 1 ? { value: `${lo * 60}–${hi * 60}`, unit: 's' } : { value: `${lo}–${hi}`, unit: 'min' };
 }
 
 /** Most sets end up near the short end of the rest range; the long end is for the hardest ones. */
@@ -272,24 +277,27 @@ export function generate(p: Profile, swaps: Record<string, string> = {}): Progra
   const sessions: SessionPlan[] = split.templates.map((tid, i) => {
     const t = T[tid]!;
     const exercises: PlannedExercise[] = [];
-    t.slots.forEach((slot, j) => {
-      const pick = pickExercise(slot, p, used);
-      if (!pick) return;
-      const slotKey = `${tid}:${j}`;
-      const swapped = swaps[slotKey];
-      const swapEx = swapped ? exerciseById(swapped) : undefined;
+    // the log keeps one line per exercise and day, so no session has the same one twice: the user's picks first, the rest around them
+    const here = new Set<string>();
+    const byHand = t.slots.map((slot, j) => {
+      const e = exerciseById(swaps[`${tid}:${j}`] ?? '');
       // a swap saved for another movement (an older template) does not carry over
-      const fits = swapEx && !ruledOut(swapEx, p) && (slot.options.includes(swapEx.id) || swapEx.pattern === exerciseById(pick.id)?.pattern);
-      const id = swapEx && fits ? swapEx.id : pick.id;
-      used.add(id);
-      const e = exerciseById(id)!;
+      if (!e || here.has(e.id) || ruledOut(e, p) || !slot.options.some((id) => id === e.id || exerciseById(id)?.pattern === e.pattern)) return undefined;
+      here.add(e.id);
+      return e;
+    });
+    t.slots.forEach((slot, j) => {
+      const own = byHand[j], pick = pickExercise(slot, p, used, here), e = own ?? exerciseById(pick?.id ?? '');
+      if (!e) return;
+      used.add(e.id); here.add(e.id);
       exercises.push({
-        slotKey, exerciseId: id, role: slot.role, sets: slot.sets, technique: null,
-        subs: [pick.id, ...pick.subs].filter((x) => x !== id).slice(0, 2), superset: slot.pair ?? null,
+        slotKey: `${tid}:${j}`, exerciseId: e.id, role: slot.role, sets: slot.sets, technique: null,
+        subs: pick ? [pick.id, ...pick.others] : [], superset: slot.pair ?? null,
         ...prescribe(e, slot.role, p.goal, p.level),
         ...(e.reps ? { reps: e.reps } : {}),
       });
     });
+    for (const x of exercises) x.subs = x.subs.filter((id) => !here.has(id)).slice(0, 2);
     // a weak point goes first among the isolation work (rung 2: weak points earlier in the session)
     exercises.sort((a, b) => {
       if (a.role !== 'isolation' || b.role !== 'isolation') return 0;
@@ -300,7 +308,7 @@ export function generate(p: Profile, swaps: Record<string, string> = {}): Progra
     const pairs = exercises.filter((x) => x.superset);
     if (pairs.length !== 2 || p.minutes > 60) for (const x of pairs) x.superset = null;
     return { id: tid, name: t.name, focus: t.focus, photo: t.photo, weekday: weekdays[i] ?? i, exercises, minutes: 0 };
-  });
+  }).filter((ss) => ss.exercises.length > 0);
 
   const target = volumeTargets(p);
   // sets toward the range of Table 8.1: up to 4 on one exercise, never under 2
@@ -339,6 +347,9 @@ export function generate(p: Profile, swaps: Record<string, string> = {}): Progra
         ss.exercises.splice(ss.exercises.indexOf(last), 1);
       }
     }
+    // a pair shares its rest (rung 8); the half left alone when the other made room for the time is done on its own
+    const halves = ss.exercises.filter((x) => x.superset);
+    for (const x of halves) { if (halves.length > 1) x.rest = [0.5, 1]; else x.superset = null; }
     ss.minutes = sessionMinutes(ss.exercises);
   }
 
@@ -357,6 +368,8 @@ export function generate(p: Profile, swaps: Record<string, string> = {}): Progra
   const volume = byMuscle((m) => ({ sets: vol[m], target: target[m] }));
 
   const notes: string[] = [];
+  const none = MUSCLES.filter((m) => target[m][0] > 0 && !sessions.some((ss) => ss.exercises.some((x) => (exerciseById(x.exerciseId)?.targets[m] ?? 0) > 0)));
+  if (none.length) notes.push(`Cu răspunsurile tale, biblioteca nu are exerciții pentru: ${none.map((m) => MUSCLE_NAMES[m].toLowerCase()).join(', ')}. Dacă mai ai ceva la îndemână, chiar și o pereche de gantere, bifează în chestionar.`);
   if (p.minutes <= SHORT_MINUTES) notes.push('Program scurt: volumul este jumătate din tabel, cum recomandă cartea pentru antrenamentele eficiente în timp.');
   if (p.weak.length) notes.push(p.level === 'beginner' ? 'Punctele slabe vin primele între exercițiile de izolare; volumul rămâne cel de începător.' : 'Punctele slabe primesc cu 20–30% mai mult volum și vin primele între exercițiile de izolare.');
   if (p.noAxial) notes.push('Fără bară pe spate: în loc de Back Squat ai Leg Press și variante cu gantere.');
@@ -398,8 +411,8 @@ export function forWeek(x: PlannedExercise, w: WeekPlan, blockWeeks: number): Pl
   return x;
 }
 
-/** Specific warm-up sets for a working weight (rung 1, Sustainability chapter). */
-export function warmupSets(workKg: number, count: number, step = 2.5): { kg: number; reps: string }[] {
+/** Specific warm-up sets for a working weight (rung 1, Sustainability chapter). `least`: the empty bar, for a barbell lift. */
+export function warmupSets(workKg: number, count: number, step = 2.5, least = 0): { kg: number; reps: string }[] {
   const plans: Record<number, [number, string][]> = {
     1: [[0.6, '6–10']],
     2: [[0.5, '6–10'], [0.7, '4–6']],
@@ -408,5 +421,7 @@ export function warmupSets(workKg: number, count: number, step = 2.5): { kg: num
   };
   const plan = plans[Math.min(4, Math.max(1, count))] ?? [];
   const r = (v: number) => (step > 0 ? Math.round(v / step) * step : Math.round(v));
-  return count <= 0 ? [] : plan.map(([pct, reps]) => ({ kg: r(workKg * pct), reps }));
+  const ramp = count <= 0 ? [] : plan.map(([pct, reps]) => ({ kg: Math.max(least, r(workKg * pct)), reps }));
+  // under a light working weight there is room for fewer steps
+  return ramp.filter((s, i) => s.kg > 0 && s.kg < workKg && s.kg !== ramp[i - 1]?.kg);
 }

@@ -51,15 +51,28 @@ function paintBars(name: string): void {
   bar?.classList.toggle('gone', name === 'quiz');
 }
 
+/** What lies under an open sheet is out of reach of the keyboard and of a screen reader. */
+const under = [app, nav, bar];
+/** What had the focus before the sheet, and gets it back. */
+let opener: HTMLElement | null = null;
+
 function openSheet(html: string): void {
   if (!sheet) return;
+  if (!sheet.classList.contains('on')) opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   sheet.innerHTML = `<div class="sheet-bg" data-close></div><div class="sheet-card" role="dialog" aria-modal="true" tabindex="-1">${html}</div>`;
   // the first frame closed, the next one open: otherwise nothing moves
   sheet.getBoundingClientRect();
   sheet.classList.add('on');
   sheet.querySelector<HTMLElement>('.sheet-card')?.focus({ preventScroll: true });
+  for (const el of under) if (el) el.inert = true;
 }
-function closeSheet(): void { sheet?.classList.remove('on'); }
+function closeSheet(): void {
+  if (!sheet?.classList.contains('on')) return;
+  sheet.classList.remove('on');
+  for (const el of under) if (el) el.inert = false;
+  if (opener?.isConnected) opener.focus({ preventScroll: true });
+  opener = null;
+}
 
 // ---- the way through the app: each entry of the history knows its place and where it was scrolled
 const placeOf = (): number | null => { const s: unknown = history.state; return typeof s === 'object' && s !== null && 'i' in s && typeof s.i === 'number' ? s.i : null; };
@@ -160,7 +173,7 @@ document.addEventListener('click', (ev) => {
   if (box instanceof HTMLDetailsElement) { ev.preventDefault(); fold(box); return; }
   const link = t.closest<HTMLAnchorElement>('a[data-carry]');
   if (link) lent = link.getAttribute('href') !== location.hash && carry(link);
-  const el = t.closest<HTMLElement>('[data-back],[data-leave],[data-more],[data-close],[data-day],[data-swap],[data-pick],[data-tech],[data-pillar],[data-photo],[data-rest],[data-rate],[data-redo],[data-export],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud],[data-part],[data-film]');
+  const el = t.closest<HTMLElement>('[data-back],[data-leave],[data-more],[data-close],[data-day],[data-swap],[data-pick],[data-tech],[data-pillar],[data-photo],[data-rest],[data-rate],[data-redo],[data-export],[data-damaged],[data-reset],[data-forget],[data-follow],[data-letpick],[data-bf],[data-openall],[data-pain],[data-undo],[data-cardio],[data-cloud],[data-part],[data-film]');
   if (!el) return;
   const d = el.dataset;
   if (d['back'] != null) { back(); return; }
@@ -238,7 +251,8 @@ document.addEventListener('change', (ev) => {
     haptic();
     if (shown === 'session') markSign(sign, on); else toggleSign(sign, on);
   }
-  if (t instanceof HTMLInputElement && t.id === 'imp' && t.files?.[0]) void importBackup(t.files[0]);
+  // emptied after it is read: the same file can be picked again
+  if (t instanceof HTMLInputElement && t.id === 'imp' && t.files?.[0]) void importBackup(t.files[0]).then(() => { t.value = ''; });
 });
 
 // "toggle" does not bubble: caught on the way down
@@ -273,5 +287,22 @@ void refreshBook();
 if (state.profile && 'storage' in navigator) void navigator.storage.persist().catch(() => false);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  addEventListener('load', () => { navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => { /* private window or blocked: only the use without a connection is lost */ }); });
+  const worker = navigator.serviceWorker, had = worker.controller != null;
+  addEventListener('load', () => { worker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => { /* private window or blocked: only the use without a connection is lost */ }); });
+  // An app on the home screen is resumed from memory, not launched again, so it would never look for a new version. It
+  // asks each time it comes back to the screen, and takes the new one when nothing is in progress.
+  const busy = () => shown === 'session' || shown === 'quiz' || !!sheet?.classList.contains('on') || document.querySelector('.finale, #opening, .rest.on') != null || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName ?? '');
+  let waiting = false;
+  const renew = () => { waiting = busy(); if (!waiting) location.reload(); };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (waiting) renew();
+    else void worker.getRegistration().then((r) => r?.update()).catch(() => { /* no connection: next time */ });
+  });
+  // A launch takes the page from the network, so after a deploy it is already the new one: nothing to reload.
+  const isNewest = async (): Promise<boolean> => {
+    const age = (name: string) => Number(name.split('-')[1]), [newest] = (await caches.keys()).filter((k) => k.startsWith('rung-')).sort((a, b) => age(b) - age(a));
+    return newest != null && (await (await caches.open(newest)).match(import.meta.url)) != null;
+  };
+  worker.addEventListener('controllerchange', () => { if (had) void isNewest().catch(() => false).then((same) => { if (!same) renew(); }); });
 }

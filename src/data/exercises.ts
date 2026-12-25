@@ -261,6 +261,10 @@ export const MUSCLE_NAMES: Record<Muscle, string> = {
 
 export const MUSCLES: Muscle[] = ['chest', 'back', 'sideDelts', 'rearDelts', 'quads', 'hamstrings', 'glutes', 'calves', 'biceps', 'triceps', 'abs', 'traps'];
 
+/** The empty Olympic bar: a lift done with it cannot weigh less. The EZ and the trap bar come in other weights. */
+const OTHER_BARS = ['ez_curl', 'skull_crusher', 'trapbar_shrug'];
+export const barOf = (e: Exercise): number => (e.equipment.includes('barbell') && !OTHER_BARS.includes(e.id) ? 20 : 0);
+
 /** A record with one value per muscle. */
 export function byMuscle<T>(f: (m: Muscle) => T): Record<Muscle, T> {
   return {

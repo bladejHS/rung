@@ -455,6 +455,7 @@ div.wk.free { min-height: 56px; padding-block: 5px; color: var(--mu); }
 .spec dd { margin: 0; font-size: 30px; font-weight: 600; line-height: 1; white-space: nowrap; }
 .spec dd.long { font-size: 24px; line-height: 1.25; }
 .spec dt { color: var(--mu); font-size: 13px; line-height: 1.25; white-space: nowrap; }
+@media (max-width: 350px) { .spec { gap: 8px; } .spec dd { font-size: 25px; } .spec dd.long { font-size: 19px; line-height: 1.32; } .spec dt { font-size: 12px; } }
 .last { color: var(--mu); font-size: 14.5px; }
 .last b { color: var(--tx); font-weight: 560; font-variant-numeric: tabular-nums; }
 .sug { margin-top: 4px; font-size: 15px; }
@@ -605,7 +606,7 @@ body:not([data-view='session']) .rest { bottom: calc(60px + var(--safe-b)); padd
 .booklink .ph { position: relative; inset: auto; flex: none; width: 60px; height: 60px; border-radius: 10px; }
 
 /* ---- Progres */
-.ladders { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 52px); gap: 12px; padding-top: 8px; }
+.ladders { display: grid; align-items: end; grid-auto-flow: column; grid-auto-columns: minmax(0, 52px); gap: 12px; padding-top: 8px; }
 .ladders > div { display: flex; flex-direction: column; gap: 9px; }
 .ladders i { display: flex; flex-direction: column-reverse; gap: 7px; }
 .ladders b { height: 6px; border-radius: 2px; background: var(--s3); }
@@ -801,7 +802,8 @@ input.code { text-align: center; text-transform: uppercase; font-size: 19px; fon
 .q-top { position: absolute; inset: 0 0 auto; z-index: 3; display: flex; align-items: center; gap: 16px; padding: calc(var(--safe-t) + 18px) var(--side) 26px; background: linear-gradient(180deg, #000 45%, transparent); }
 .q-top .rungs { flex: 1; margin: 0; }
 .q-top .rungs b { height: 5px; }
-.q-top span { color: var(--soft); font-size: 16px; font-weight: 560; }
+.q-top span { color: var(--soft); font-size: 16px; font-weight: 560; transition: opacity .3s var(--out); }
+.q-top.cover span { opacity: 0; }
 .q-track { display: flex; transform: translateX(calc(var(--step) * -100%)); transition: transform .62s var(--out); }
 .q-step { position: relative; flex: 0 0 100%; min-width: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--safe-t) + 78px) var(--side) calc(130px + var(--safe-b)); }
 .q-step > h2 { margin-bottom: 20px; font-size: clamp(29px, 8.4vw, 38px); font-weight: 640; font-stretch: 114%; line-height: 1.1; letter-spacing: -.03em; }
@@ -818,7 +820,7 @@ input.code { text-align: center; text-transform: uppercase; font-size: 19px; fon
 .q-intro p.hint { color: var(--mu); font-size: 14.5px; }
 .q-intro .fold { margin-top: 8px; border-bottom: 0; }
 .q-intro .fold b { font-size: 15px; font-weight: 520; }
-.q-nav { position: absolute; inset: auto 0 0; z-index: 3; display: flex; gap: 10px; padding: 34px var(--side) calc(18px + var(--safe-b)); background: linear-gradient(0deg, #000 62%, transparent); pointer-events: none; }
+.q-nav { position: absolute; inset: auto 0 0; z-index: 3; display: flex; gap: 10px; padding: 34px var(--side) calc(18px + var(--safe-b)); background: linear-gradient(0deg, #000 76%, transparent); pointer-events: none; }
 .q-nav > * { pointer-events: auto; }
 .q-nav .primary { flex: 1; }
 .building-veil { position: fixed; inset: 0; z-index: 90; display: none; flex-direction: column; justify-content: center; padding: 0 34px; background: #000; }
@@ -873,6 +875,9 @@ body:is([data-view='session'], [data-view='program']) .bar.on { background-color
 .sheet.on .sheet-in > .pair { animation: none; }
 .toast { position: fixed; left: 50%; top: calc(var(--safe-t) + 10px); z-index: 80; width: max-content; max-width: min(92vw, 460px); padding: 13px 18px; border-radius: 14px; background: var(--tx); color: var(--ink); font-size: 15px; font-weight: 560; line-height: 1.35; text-align: center; text-wrap: balance; opacity: 0; transform: translate(-50%, -150%) scaleX(.7); transition: transform .3s ease-in, opacity .25s; pointer-events: none; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); transition: transform .6s var(--out), opacity .2s; }
+.toast:has(button) { display: flex; align-items: center; gap: 14px; padding: 7px 7px 7px 18px; border-radius: 16px; text-align: left; }
+.toast.on:has(button) { pointer-events: auto; }
+.toast button { flex: none; min-height: 44px; padding: 0 16px; border-radius: 11px; background: var(--ink); color: var(--tx); font-size: 15px; font-weight: 600; }
 
 /* ---- the opening: a film on a canvas (src/opening); when it cannot play, ten rungs, then ten slats */
 #opening { position: fixed; inset: 0; z-index: 100; padding-top: var(--safe-t); overflow: hidden; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; }

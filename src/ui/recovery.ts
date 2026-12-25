@@ -2,13 +2,13 @@
    calculator, the painful areas with what they change in the program, and what does and does not help recovery (the
    Sustainability rail). */
 import { exerciseById } from '../data/exercises.ts';
-import { signsNow } from '../logic/autopilot.ts';
+import { many, signsNow } from '../logic/autopilot.ts';
 import { addDays, daysBetween, mondayOf, weekdayOf } from '../logic/dates.ts';
 import { warmupSets } from '../logic/generator.ts';
 import { PAIN_NAMES, PAINS } from '../logic/profile.ts';
 import { DELOAD_SIGNS, nightsNow } from '../logic/recovery.ts';
 import { chapterLink } from './book.ts';
-import { CHEVRON, commit, currentWeek, DAY_SHORT, dateRo, earlyDeloadOn, esc, hero, n1, parseNum, program, programFor, render, situation, state, toast, today } from './core.ts';
+import { CHEVRON, commit, currentWeek, DAY_SHORT, dateRo, earlyDeloadOn, esc, hero, kilos, n1, parseNum, program, programFor, render, situation, state, toast, today } from './core.ts';
 import { haptic } from './motion.ts';
 import { pilot } from './pilot.ts';
 
@@ -85,7 +85,7 @@ export function recoveryHtml(): string {
       <li>Rămâi pozitiv și mergi la un specialist dacă nu se îmbunătățește.</li></ol>
       <p class="hint">Dacă te supără un singur exercițiu, schimbă-l din Program sau scoate-l în chestionar, la Limitări.</p></details></section>
     <section class="sect" data-in data-key="warm"><h2>Calculator de încălzire</h2><p class="hint">Din greutatea de lucru: mai multe serii pentru greutăți mari și mulți mușchi, una sau niciuna pentru izolare.</p>
-      <form class="inline" data-form="warm"><input name="kg" inputmode="decimal" placeholder="kg de lucru" aria-label="Greutatea de lucru, kg" autocomplete="off"><select name="n" aria-label="Număr de serii">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${n} serii</option>`).join('')}</select><button class="primary small">Calculează</button></form>
+      <form class="inline" data-form="warm"><input name="kg" inputmode="decimal" placeholder="kg de lucru" aria-label="Greutatea de lucru, kg" autocomplete="off"><select name="n" aria-label="Număr de serii">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${many(n, 'serie', 'serii')}</option>`).join('')}</select><button class="primary small">Calculează</button></form>
       <div id="warm-out" class="ramps big"></div></section>
     <section class="sect" data-in data-key="helps"><h2>Ce ajută și ce nu</h2>
       ${helps('Somnul de 7–9 ore', 'Ajută mult', 'ok')}
@@ -109,7 +109,7 @@ export function recoverySubmit(form: HTMLFormElement): boolean {
   if (form.dataset['form'] === 'warm') {
     const kg = parseNum(d.get('kg'));
     const out = document.getElementById('warm-out');
-    if (out) out.innerHTML = kg > 0 ? warmupSets(kg, parseNum(d.get('n'))).map((r, i) => `<i class="pop" style="--i:${i}">${n1(r.kg)} kg × ${r.reps}</i>`).join('') + `<i class="work pop" style="--i:4">${n1(kg)} kg, seriile de lucru</i>` : '<p class="hint">Scrie greutatea de lucru.</p>';
+    if (out) out.innerHTML = kg > 0 && kg <= 600 ? warmupSets(kg, parseNum(d.get('n'))).map((r, i) => `<i class="pop" style="--i:${i}">${kilos(r.kg)} kg × ${r.reps}</i>`).join('') + `<i class="work pop" style="--i:4">${kilos(kg)} kg, seriile de lucru</i>` : `<p class="hint">${kg > 0 ? 'Verifică greutatea.' : 'Scrie greutatea de lucru.'}</p>`;
     return true;
   }
   return false;
@@ -118,11 +118,12 @@ export function recoverySubmit(form: HTMLFormElement): boolean {
 export function togglePain(value: string): void {
   const k = PAINS.find((x) => x === value);
   if (!k || !state.profile) return;
-  const on = !state.profile.pain.includes(k);
+  const on = !state.profile.pain.includes(k), list = () => program()?.sessions.flatMap((s) => s.exercises.map((x) => x.exerciseId)).join() ?? '', before = list();
   state.profile.pain = on ? [...state.profile.pain, k] : state.profile.pain.filter((x) => x !== k);
   commit();
   haptic();
-  toast(on ? `${PAIN_NAMES[k]}: programul s-a schimbat.` : `${PAIN_NAMES[k]}: revii la exercițiile dinainte.`);
+  const other = list() !== before;
+  toast(`${PAIN_NAMES[k]}: ${on ? (other ? 'programul s-a schimbat.' : 'programul tău nu avea nimic care să o supere.') : other ? 'revii la exercițiile dinainte.' : 'scoasă. Programul rămâne la fel.'}`);
   render();
 }
 

@@ -1,7 +1,7 @@
 /* The twenty programs of chapter 15: the list with its filters, each program with its printed tables, and following one. */
 import { TECHNIQUES } from '../data/techniques.ts';
 import type { BookDay, BookProgram, BookRow } from '../logic/book.ts';
-import { follow } from '../logic/autopilot.ts';
+import { follow, many } from '../logic/autopilot.ts';
 import { bookWeekdays, choices, dayName, goalName, isShort, levelName, programByNumber, recommend, show, slotOf, splitName, TECH } from '../logic/bookprogram.ts';
 import { lockHtml, onward } from './book.ts';
 import { CHEVRON, commit, DAY_SHORT, esc, go, hero, library, render, state, toast, today } from './core.ts';
@@ -42,7 +42,7 @@ export function programsHtml(): string {
     ${first ? `${onward(`#/bp/${first.n}`, 'barbell', state.auto.program ? 'Ales după răspunsurile tale' : 'Potrivit cu răspunsurile tale', `Programul ${first.n}: ${splitName(first)}`)}<p class="hint" data-in>${p.days} zile, ${levelName(first).toLowerCase()}, ${show(first.time)} de minute${best[1] ? `. Alternativa e programul ${best[1]}` : ''}.</p>` : ''}
     <section class="sect" data-in data-key="filters"><h2>Toate programele</h2><div class="seg" role="group" aria-label="Zile pe săptămână">${chip('days', '0', 'Toate', !filter.days)}${[2, 3, 4, 5, 6].map((n) => chip('days', String(n), `${n}`, filter.days === n)).join('')}</div>
       <div class="chips">${chip('level', 'beginner', 'Începător', filter.level === 'beginner')}${chip('level', 'more', 'Intermediar și avansat', filter.level === 'more')}${chip('short', 'da', '45–60 min', filter.short === 'da')}${chip('short', 'nu', '60–90 min', filter.short === 'nu')}</div>
-      <p class="hint">${filter.days ? `${filter.days} zile pe săptămână: ` : ''}${list.length === 1 ? 'un program' : `${list.length} programe`}</p>
+      <p class="hint">${filter.days ? `${filter.days} zile pe săptămână: ` : ''}${list.length === 1 ? 'un program' : many(list.length, 'program', 'programe')}</p>
       ${list.map((b) => programCard(b, b.n === active ? 'activ' : best.includes(b.n) ? 'potrivit' : '')).join('') || '<p class="aside">Niciun program cu filtrele acestea. Scoate unul.</p>'}</section></div>`;
 }
 
@@ -75,7 +75,7 @@ function dayHtml(b: BookProgram, d: BookDay, i: number): string {
       ${m?.skip ? `<p class="mine">La tine: ${esc(m.swapped)}</p>` : m?.swapped ? `<p class="mine">La tine: ${esc(m.e.name)} (${esc(m.swapped)})</p>` : ''}</li>`;
   }).join('');
   const rest = d.rest === '0' ? '' : `<p class="restday" data-in>${d.rest === '1' ? 'O zi de pauză' : `${show(d.rest)} zile de pauză`}</p>`;
-  return `<details class="plate plan" data-in ${i === 0 ? 'open' : ''}><summary><span class="num">${i + 1}</span><span class="txt"><b>${esc(name)}</b><small>${focus ? `${esc(focus)}, ` : ''}${show(d.time)} min, ${d.rows.length} exerciții</small></span>${CHEVRON}</summary>
+  return `<details class="plate plan" data-in ${i === 0 ? 'open' : ''}><summary><span class="num">${i + 1}</span><span class="txt"><b>${esc(name)}</b><small>${focus ? `${esc(focus)}, ` : ''}${show(d.time)} min, ${d.rows.length}\u00a0exerciții</small></span>${CHEVRON}</summary>
     <ol class="brows">${rows}</ol>${printedTable(d)}</details>${rest}`;
 }
 

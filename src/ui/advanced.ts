@@ -4,7 +4,7 @@ import { exerciseById, type Exercise, type Technique } from '../data/exercises.t
 import { DROP, dropText, stepsOf, TECHNIQUE_LIST, TECHNIQUES, whyNone } from '../data/techniques.ts';
 import type { PlannedExercise } from '../logic/generator.ts';
 import { chosenFor, dropTo, NONE } from '../logic/techniques.ts';
-import { CHEVRON, commit, esc, n1, program, render, state, toast } from './core.ts';
+import { CHEVRON, commit, esc, kilos, program, render, state, toast } from './core.ts';
 import { haptic } from './motion.ts';
 
 /** Reps in a row: how each one looks, how many come before a breath, and what to write under them. */
@@ -34,7 +34,7 @@ function picture(t: Technique): string {
 /** The lighter weight of a dropset for a working weight, as its step says it. */
 export function dropNow(e: Exercise, kg: number): string {
   const to = dropTo(e, kg, state.profile?.weightKg ?? 0);
-  return dropText(e, to == null ? '' : n1(to));
+  return dropText(e, to == null ? '' : kilos(to));
 }
 
 const steps = (t: Technique, e: Exercise, kg: number) => `<ol class="checks">${stepsOf(t, e).map((s) => `<li>${esc(s).replace(DROP, `<b data-drop>${dropNow(e, kg)}</b>`)}</li>`).join('')}</ol>`;

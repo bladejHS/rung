@@ -2,7 +2,6 @@
    fact from the log, the book's rule for it in the app's own words, and the section it comes from. A day is judged on what
    was done, never on its result: the book reads progress over weeks (chapter 3). Pure. */
 import { exerciseById, type Exercise } from '../data/exercises.ts';
-import { many } from './autopilot.ts';
 import { addDays, dateRo, weekdayOf } from './dates.ts';
 import { forWeek, type PlannedExercise, type SessionPlan } from './generator.ts';
 import { nextTime } from './nexttime.ts';
@@ -10,6 +9,7 @@ import type { Profile } from './profile.ts';
 import { bestE1rm, lastDone, loadOf, recordsIn, suggestNext, type SetLog, type Why } from './progress.ts';
 import { DELOAD_SIGNS } from './recovery.ts';
 import type { SessionLog } from './store.ts';
+import { many, upTo } from './words.ts';
 
 /** Where the book says it: chapter, section, pages. */
 export type Source = readonly [chapter: number, section: number, pages: string];
@@ -55,7 +55,7 @@ const MOST = 3;
 /** The sign of fatigue about sleep: with it on, the night is not told twice. */
 const BAD_SLEEP = DELOAD_SIGNS.findIndex((sign) => /^Dormi/.test(sign));
 const COUNTED = ['', 'Un semn', 'Două semne', 'Trei semne', 'Patru semne', 'Cinci semne', 'Șase semne'];
-const ro = (v: number) => v.toLocaleString('ro-RO', { maximumFractionDigits: 1 });
+const ro = (v: number) => v.toLocaleString('ro-RO', { maximumFractionDigits: 2 });
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const dayName = (date: string) => dateRo(date, { weekday: 'long' });
 const targetOf = (x: PlannedExercise, set: number) => (set === x.sets - 1 ? x.lastRpe : x.earlyRpe);
@@ -105,7 +105,7 @@ function offBy(list: Lift[], heavy: boolean): string {
   const then = `De acolo cartea ${heavy ? 'scade' : 'crește'} greutatea cu 5–10%.`;
   if (!one || other) return `${list.some(byReps) ? `Au ieșit ${heavy ? 'sub interval sau peste' : 'peste interval sau sub'} efortul cerut.` : `Ultimele serii au ${heavy ? 'trecut cu peste un punct RPE de' : 'rămas cu peste un punct RPE sub'} țintă.`} ${then}`;
   const reps = one.sets.map((s) => s.reps), few = Math.min(...reps), most = Math.max(...reps);
-  if (byReps(one)) return `Au ieșit ${few === most ? many(few, 'repetare', 'repetări') : `${few}–${most} repetări`}, cu ținta ${one.x?.reps.join('–') ?? ''}. ${then}`;
+  if (byReps(one)) return `Au ieșit ${few === most ? many(few, 'repetare', 'repetări') : upTo(`${few}–${most}`, 'repetări')}, cu ținta ${one.x?.reps.join('–') ?? ''}. ${then}`;
   return `Ultima serie a ieșit la RPE ${ro(one.sets.at(-1)?.rpe ?? 0)}, cu ținta ${ro(one.x?.lastRpe ?? 0)}. ${then}`;
 }
 
@@ -119,7 +119,7 @@ function comingBack(f: DayFacts, w: Worked, lifts: Lift[]): Say | null {
     const x = forWeek(usual, week, f.blockWeeks), s = nextTime(e, x, usual, lastDone(x, f.logs, f.sessions, again.date), again.date, again.deload, f.profile);
     if (s.kg == null && !e.body && !e.timed) return [];
     const now = sets[0]?.kg ?? 0, move = Math.sign((s.kg ?? now) - now) * (e.assisted ? -1 : 1);
-    const value = s.kg ? `${ro(s.kg)} kg${e.assisted ? ' ajutor' : ''} × ${s.reps}` : `${s.reps} ${e.timed ? 'secunde' : 'repetări'}`;
+    const value = s.kg ? `${ro(s.kg)} kg${e.assisted ? ' ajutor' : ''} × ${s.reps}` : upTo(s.reps, e.timed ? 'secunde' : 'repetări');
     return [{ name: e.name, value, move }];
   });
   const rows = [...list.filter((r) => r.move !== 0), ...list.filter((r) => r.move === 0)].slice(0, MOST);
@@ -159,7 +159,7 @@ export function reviewDay(f: DayFacts): DayReview {
   } else if (tops.length && !light) say(held, 'top', `Ai prins tot intervalul la ${named(tops)}`, 'Când toate seriile ajung la capătul de sus, urcă greutatea.', BOOK.double);
   const reserve = 'Cu una-două repetări în rezervă crești cât la eșec și te obosești mai puțin.';
   if (light && !hard.length) say(held, 'light', 'Descărcarea a rămas ușoară', 'E o săptămână de tehnică: mai puține serii, mai departe de eșec.', BOOK.deload);
-  else if (sets && !undone && !steady) say(held, 'sets', `Toate cele ${many(sets, 'serie', 'serii')}, făcute`, 'Asta e partea care ține doar de tine. Rezultatul vine din ea.', BOOK.process);
+  else if (sets && !undone && !steady) say(held, 'sets', sets === 1 ? 'Seria din program, făcută' : `Toate cele ${many(sets, 'serie', 'serii')}, făcute`, 'Asta e partea care ține doar de tine. Rezultatul vine din ea.', BOOK.process);
   else if (sets && !undone) say(held, 'sets', `Toate cele ${many(sets, 'serie', 'serii')}, ${fit === sets ? 'la efortul cerut' : `din care ${fit} la efortul cerut`}`, reserve, BOOK.failure);
   else if (steady) say(held, 'effort', `${fit} din ${many(rated.length, 'serie', 'serii')} la efortul cerut`, reserve, BOOK.failure);
   if (undone && sets) say(held, 'some', `${many(sets, 'serie', 'serii')} ${sets === 1 ? 'făcută' : 'făcute'}`, 'Primele serii ajută cel mai mult, fiecare în plus tot mai puțin. Ce ai făcut rămâne.', BOOK.volume);

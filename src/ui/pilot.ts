@@ -3,13 +3,13 @@ import { applyMove, canUndo, decide, many, pickProgram, undoChange, type Change 
 import { daysBetween } from '../logic/dates.ts';
 import { LEVEL_NAMES } from '../logic/profile.ts';
 import { STALL_WEEKS } from '../logic/progress.ts';
-import { CHEVRON, commit, currentWeek, dateRo, esc, hero, library, program, render, situation, state, toast, today } from './core.ts';
+import { CHEVRON, commit, currentWeek, dateRo, esc, hero, lateSession, library, program, render, situation, state, toast, today } from './core.ts';
 
 /** A session left open on an earlier day counts as done once half of its sets are in. */
 function closeOpen(): void {
-  const plan = program();
+  const plan = program(), late = lateSession();
   for (const l of Object.values(state.logs)) {
-    if (l.done || l.date >= today()) continue;
+    if (l.done || l.date >= today() || l === late) continue;
     const sets = l.entries.reduce((n, e) => n + e.sets.filter((x) => x.reps > 0).length, 0);
     const planned = plan?.sessions.find((s) => s.id === l.sessionId)?.exercises.reduce((n, x) => n + x.sets, 0) ?? 8;
     if (sets >= (l.light ? planned * 0.6 : planned) / 2) l.done = true;

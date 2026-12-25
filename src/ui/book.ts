@@ -3,6 +3,7 @@
 import { exerciseById } from '../data/exercises.ts';
 import { checklistFor, keepWhole, searchBook, type BookChapter, type BookChecklist, type BookItem, type BookSection } from '../logic/book.ts';
 import { forget, refresh, unlock } from '../logic/bookstore.ts';
+import { many } from '../logic/words.ts';
 import { CHEVRON, commit, esc, hero, library, picture, render, rungs, state, TICK, toast } from './core.ts';
 import { haptic } from './motion.ts';
 import { pilot } from './pilot.ts';
@@ -73,7 +74,7 @@ export function chaptersHtml(): string {
     <label class="search" data-in><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input type="search" data-booksearch placeholder="Caută: pauze, femurali, descărcare" aria-label="Caută în carte" autocomplete="off"></label>
     <div id="book-hits" class="hits"></div>
     <div id="book-list">${onward('#/books', 'boxer', 'Capitolul 15', 'Cele 20 de programe')}
-      <section class="sect"><h2 data-in>Capitolele</h2><p class="hint" data-in>${seen} din ${all} secțiuni citite</p>${list}</section></div></div>`;
+      <section class="sect"><h2 data-in>Capitolele</h2><p class="hint" data-in>${seen} din ${many(all, 'secțiune', 'secțiuni')} citite</p>${list}</section></div></div>`;
 }
 
 export function hitsHtml(query: string): string {
@@ -133,7 +134,7 @@ export function chapterHtml(arg: string, sectionArg?: string): string {
       <summary><span class="txt"><b>${esc(s.t)}</b><small>${esc([s.en === s.t ? '' : s.en, /\d/.test(s.page) ? `p. ${s.page.replace('-', '–')}` : ''].filter(Boolean).join(', '))}</small></span>${CHEVRON}</summary><div class="bbody">${items(s.items, sectionId(c.n, s.i))}</div></details>`;
   return `${hero(photoOf(c.n), c.t, esc(c.en), c.n > 16 ? 'Carte bonus' : chapterRef(c.n, c.pages))}
   <div class="pad">${c.n === 15 ? '<a class="primary wide" data-in href="#/books">Deschide cele 20 de programe</a>' : ''}
-    ${c.sections.length > 1 ? `<div class="row bsecs" data-in><span class="hint">${c.sections.length} secțiuni</span><button class="link" data-openall>Deschide toate</button></div>` : ''}
+    ${c.sections.length > 1 ? `<div class="row bsecs" data-in><span class="hint">${many(c.sections.length, 'secțiune', 'secțiuni')}</span><button class="link" data-openall>Deschide toate</button></div>` : ''}
     ${c.sections.map(section).join('')}
     ${next ? onward(`#/cap/${next.n}`, photoOf(next.n), next.n > 16 ? 'Urmează cartea bonus' : `Urmează capitolul ${next.n}`, next.t) : ''}
     ${prev ? `<a class="ghost wide" data-in href="#/cap/${prev.n}">Înapoi la capitolul ${prev.n}</a>` : ''}</div>`;

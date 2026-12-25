@@ -2,7 +2,7 @@
    opening its own line over time; the records, the lifts standing still with the first question of the stall chart, and
    the guide to progress photos. */
 import { exerciseById, EXERCISES, type Exercise } from '../data/exercises.ts';
-import { answer, bigLifts, many, stalls, type Situation, type Stall } from '../logic/autopilot.ts';
+import { answer, askedIn, bigLifts, many, stalls, type Situation, type Stall } from '../logic/autopilot.ts';
 import { addDays, daysBetween, mondayOf } from '../logic/dates.ts';
 import { bestE1rm, historyOf, strengthTrend, type Done } from '../logic/progress.ts';
 import { chapterLink } from './book.ts';
@@ -21,11 +21,11 @@ function presence(s: Situation): string {
   const n = Math.min(WEEKS, Math.round(daysBetween(mondayOf(first), mon) / 7) + 1);
   const weeks = Array.from({ length: n }, (_, i) => {
     const from = addDays(mon, -7 * (n - 1 - i)), to = addDays(from, 6);
-    return { from, count: done.filter((d) => d >= from && d <= to).length };
+    return { from, asked: from === mon ? planned : askedIn(s.auto, from, planned), count: done.filter((d) => d >= from && d <= to).length };
   });
-  const past = weeks.slice(0, -1), kept = past.reduce((a, w) => a + Math.min(planned, w.count), 0);
-  return `<div class="ladders">${weeks.map((w, i) => `<div class="${w.count >= planned ? 'full' : ''} ${i === n - 1 ? 'now' : ''}" role="img" aria-label="Săptămâna din ${esc(dateRo(w.from))}: ${w.count} din ${planned}"><i>${Array.from({ length: planned }, (_, j) => `<b class="${j < w.count ? 'on' : ''}" style="--i:${i + j}"></b>`).join('')}</i><small>${esc(dateRo(w.from, { day: 'numeric', month: 'numeric' }))}</small></div>`).join('')}</div>
-    <p class="hint">${past.length ? `În ${past.length === 1 ? 'săptămâna trecută' : `ultimele ${many(past.length, 'săptămână', 'săptămâni')} încheiate`}: ${kept} din ${many(planned * past.length, 'antrenament', 'antrenamente')}. ` : ''}Ținta e ${many(planned, 'antrenament', 'antrenamente')} pe săptămână. Prezența e prima întrebare când ceva stagnează.</p>`;
+  const past = weeks.slice(0, -1), kept = past.reduce((a, w) => a + Math.min(w.asked, w.count), 0), asked = past.reduce((a, w) => a + w.asked, 0);
+  return `<div class="ladders">${weeks.map((w, i) => `<div class="${w.count >= w.asked ? 'full' : ''} ${i === n - 1 ? 'now' : ''}" role="img" aria-label="Săptămâna din ${esc(dateRo(w.from))}: ${w.count} din ${w.asked}"><i>${Array.from({ length: w.asked }, (_, j) => `<b class="${j < w.count ? 'on' : ''}" style="--i:${i + j}"></b>`).join('')}</i><small>${esc(dateRo(w.from, { day: 'numeric', month: 'numeric' }))}</small></div>`).join('')}</div>
+    <p class="hint">${past.length ? `În ${past.length === 1 ? 'săptămâna trecută' : `ultimele ${many(past.length, 'săptămână', 'săptămâni')} încheiate`}: ${kept} din ${many(asked, 'antrenament', 'antrenamente')}. ` : ''}Ținta e ${many(planned, 'antrenament', 'antrenamente')} pe săptămână. Prezența e prima întrebare când ceva stagnează.</p>`;
 }
 
 /** Why these lifts stand still, and what the app does about it. */
@@ -34,7 +34,7 @@ function stallHtml(s: Situation, list: Stall[]): string {
   if (!v) return '';
   const f = v.facts, next = answer(s, v), names = list.map((x) => exerciseById(x.x.exerciseId)?.name ?? '');
   const text = {
-    consistency: `<b>Întâi prezența:</b> ${f.done} din ${f.planned} antrenamente în ${v.weeks === 1 ? 'ultima săptămână' : `ultimele ${v.weeks} săptămâni`}. Volumul rămâne la fel: întâi trebuie făcut.`,
+    consistency: `<b>Întâi prezența:</b> ${f.done} din ${many(f.planned, 'antrenament', 'antrenamente')} în ${v.weeks === 1 ? 'ultima săptămână' : `ultimele ${many(v.weeks, 'săptămână', 'săptămâni')}`}. Volumul rămâne la fel: întâi trebuie făcut.`,
     recovery: `<b>Întâi recuperarea:</b> ${f.signs >= 2 ? `ai ${f.signs} semne de oboseală` : `dormi ${n1(f.sleep ?? 0)} h în medie`}.${next ? '' : ' Volumul rămâne cum e: aici lucrează somnul și odihna.'}`,
     effort: `<b>Întâi efortul:</b> ultimele serii au ieșit la RPE ${n1(f.rpe ?? 0)}, sub ținta de ${n1(f.target)}. Mai aproape de eșec, cu același volum.`,
     volume: `${v.falling ? '<b>Forța scade</b>, deși prezența și somnul sunt în regulă.' : `Prezența, recuperarea și efortul arată bine${f.rpe == null ? ' (RPE-ul nu e notat)' : ''}.`}${next ? '' : ' Verifică tehnica: aceeași amplitudine și aceeași coborâre la fiecare repetare.'}`,
@@ -90,13 +90,14 @@ export function progressHtml(): string {
     ${records(s)}
     <section class="sect" data-in><h2>Poze de progres</h2>
       <p>${photoDue ? '<b>E timpul pentru pozele lunii.</b> ' : `Ultimele: ${esc(dateRo(lastPhoto ?? today()))}. `}Același fundal și aceeași lumină, telefonul între tine și sursa de lumină, tot corpul: din față, din lateral, din spate. La început lunar, apoi la 2–3 luni.</p>
-      <button class="ghost wide" data-photo>Am făcut pozele azi</button>
+      <button class="ghost wide" data-photo aria-pressed="${lastPhoto === today()}">${lastPhoto === today() ? 'Făcute azi. Atinge ca să anulezi' : 'Am făcut pozele azi'}</button>
       <p class="hint">După prima dată îți amintesc eu, pe Azi, la patru săptămâni.</p></section>
     ${chapterLink(3, 'Mentalitatea: așteptări, obiective, obiceiuri')}
   </div>`;
 }
 
 export function markPhotos(): void {
-  if (!state.photoDates.includes(today())) state.photoDates.push(today());
-  commit(); haptic('success'); toast('Notat. Revin peste o lună.'); render();
+  const now = today(), off = state.photoDates.includes(now);
+  state.photoDates = off ? state.photoDates.filter((d) => d !== now) : [...state.photoDates, now];
+  commit(); haptic(off ? 'light' : 'success'); toast(off ? 'Pozele de azi nu mai sunt notate.' : 'Notat. Revin peste o lună.', off ? undefined : markPhotos); render();
 }

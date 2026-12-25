@@ -50,7 +50,7 @@ const lift = (s: SessionPlan, date: string, w: WeekPlan, blockWeeks: number): Fe
 
 /** Ids carry no machine names: NUTRIX reads "bike" in one as a stroll. */
 const ride = (kind: CardioKind, date: string, min: number): FeedSession =>
-  ({ id: `${key(date)}-c-z2`, name: `Cardio ușor · ${CARDIO_NAMES[kind]}`, kind: kind === 'walk' ? 'walk' : 'run', min });
+  ({ id: `${key(date)}-c-z2`, name: `Cardio ușor, ${CARDIO_NAMES[kind].toLowerCase()}`, kind: kind === 'walk' ? 'walk' : 'run', min });
 
 /** A finished session: its minutes follow the sets really done. */
 function finished(l: SessionLog, x: FeedInput): { plan: FeedSession; log: FeedLog } {

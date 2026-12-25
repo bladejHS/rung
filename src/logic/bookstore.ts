@@ -18,9 +18,9 @@ function readSaved(): Saved | null {
 export const savedPack = (): BookPack | null => readSaved()?.pack ?? null;
 
 async function download(url: string): Promise<{ file: ArrayBuffer; hash: string }> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error('Pachetul cărții nu s-a descărcat. Încearcă din nou cu internet.');
-  const file = await res.arrayBuffer();
+  // without a connection the browser throws an error of its own, in English
+  const file = await fetch(url).then((res) => (res.ok ? res.arrayBuffer() : null)).catch(() => null);
+  if (!file) throw new Error('Pachetul cărții nu s-a descărcat. Încearcă din nou cu internet.');
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', file));
   return { file, hash: [...digest].map((b) => b.toString(16).padStart(2, '0')).join('') };
 }

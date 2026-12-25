@@ -1,6 +1,6 @@
 /* What the app keeps on the phone: the answers, the log, what the autopilot decided. One key in localStorage; a copy
    leaves the device only after the user links NUTRIX (ui/cloud.ts). Parsing guards every field, so a damaged or foreign file cannot break the app. */
-import { CHANGE_KINDS, freshAuto, type Auto, type Change } from './autopilot.ts';
+import { CHANGE_KINDS, freshAuto, type Ask, type Auto, type Change } from './autopilot.ts';
 import type { SetLog } from './progress.ts';
 import { blankProfile, type Profile } from './profile.ts';
 
@@ -120,9 +120,10 @@ function parseAuto(v: unknown, book: State['book']): Auto {
   const list = Array.isArray(v['changes']) ? v['changes'].filter(isRecord) : [];
   const changes = list.flatMap((c): Change[] => {
     const kind = CHANGE_KINDS.find((k) => k === c['kind']);
-    return kind && str(c['id']) && str(c['date']) ? [{ id: str(c['id']), date: str(c['date']), kind, slot: str(c['slot']), text: kind === 'program' ? inEnglish(str(c['text'])) : str(c['text']), why: str(c['why']), before: str(c['before']), undone: c['undone'] === true }] : [];
+    return kind && str(c['id']) && str(c['date']) ? [{ id: str(c['id']), date: str(c['date']), kind, slot: str(c['slot']), text: kind === 'program' ? inEnglish(str(c['text'])) : str(c['text']), why: str(c['why']), before: str(c['before']), after: str(c['after']), undone: c['undone'] === true }] : [];
   });
-  return { ...auto, program: v['program'] !== false, food: v['food'] === 'cut' || v['food'] === 'hold' ? v['food'] : '', block: str(v['block']), since: str(v['since']), changes };
+  const asks = (Array.isArray(v['asks']) ? v['asks'].filter(isRecord) : []).flatMap((a): Ask[] => { const n = num(a['n'], 0); return str(a['from']) && n >= 1 && n <= 7 ? [{ from: str(a['from']), n }] : []; });
+  return { ...auto, asks, program: v['program'] !== false, food: v['food'] === 'cut' || v['food'] === 'hold' ? v['food'] : '', block: str(v['block']), since: str(v['since']), changes };
 }
 
 export function parseState(raw: unknown): State {
@@ -137,15 +138,31 @@ export function parseState(raw: unknown): State {
   };
 }
 
+/** A backup the user picked. Another app's file would pass the guards above as an empty one, and wipe the log. */
+export function parseBackup(text: string): State {
+  let raw: unknown = null;
+  try { raw = JSON.parse(text); } catch { /* not JSON: said below */ }
+  if (!isRecord(raw) || !isRecord(raw['logs']) || !isRecord(raw['swaps']) || typeof raw['start'] !== 'string') throw new Error('Fișierul acesta nu e o copie de rezervă RUNG.');
+  return parseState(raw);
+}
+
+/** Where a save that cannot be read is put aside: the next one would write over the only copy. */
+const DAMAGED = `${KEY}:damaged`;
+export const damagedSave = (): string => { try { return localStorage.getItem(DAMAGED) ?? ''; } catch { return ''; } };
+export const dropDamaged = (): void => { try { localStorage.removeItem(DAMAGED); } catch { /* storage blocked: nothing was kept */ } };
+
 export function load(): State {
+  let text: string | null = null;
   try {
-    const raw = localStorage.getItem(KEY);
-    return raw ? parseState(JSON.parse(raw)) : emptyState();
+    text = localStorage.getItem(KEY);
+    return text ? parseState(JSON.parse(text)) : emptyState();
   } catch {
+    try { if (text) localStorage.setItem(DAMAGED, text); } catch { /* no room for a second copy */ }
     return emptyState();
   }
 }
 
-export function save(s: State): void {
-  try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* storage full or blocked: the session still works in memory */ }
+/** False when the storage is full or blocked: the session still works, but only in memory. */
+export function save(s: State): boolean {
+  try { localStorage.setItem(KEY, JSON.stringify(s)); return true; } catch { return false; }
 }

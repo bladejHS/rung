@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EXERCISES, exerciseById, MUSCLES, type Muscle } from '../data/exercises.ts';
-import { forWeek, generate, pickSplit, prescribe, sessionMinutes, usable, volumeTargets, warmupSets, weekOf } from './generator.ts';
+import { forWeek, generate, pickSplit, prescribe, restOf, sessionMinutes, usable, volumeTargets, warmupSets, weekOf } from './generator.ts';
 import { blankProfile, defaultWeekdays, type Level, type Profile } from './profile.ts';
 import { addDays } from './dates.ts';
 import { bestE1rm, correctSet, e1rm, easeOff, historyOf, lastDone, loadOf, maxTests, plateau, recordsIn, stallCause, suggestNext, weeksInUse, type StallFacts } from './progress.ts';
 import { earlyDeload, falling, measuredSigns, nightsNow, SLEEPLESS, WEAKER } from './recovery.ts';
-import { parseState, type SessionLog } from './store.ts';
+import { damagedSave, dropDamaged, emptyState, KEY, load, parseBackup, parseState, save, type SessionLog } from './store.ts';
+import { many, noun, upTo } from './words.ts';
 
 const big: Profile = {
   ...blankProfile(), weightKg: 120, level: 'beginner', goal: 'fatloss', days: 4, weekdays: defaultWeekdays(4),
@@ -299,14 +300,129 @@ test('a backup is parsed field by field, and what the app no longer keeps is dro
   assert.deepEqual(s.cardio, { '2027-01-01': 40 });
   assert.equal(s.logs['a']?.entries[0]?.sets[0]?.rpe, null);
   assert.equal(s.logs['a']?.light, false);
-  assert.deepEqual(s.auto, { program: true, food: '', sets: {}, block: '', since: '', changes: [] });
+  assert.deepEqual(s.auto, { program: true, food: '', sets: {}, block: '', since: '', asks: [], changes: [] });
   assert.deepEqual([parseState({ auto: { food: 'cut' } }).auto.food, parseState({ auto: { food: 'x' } }).auto.food], ['cut', '']);
   assert.equal(parseState({ book: { n: 7 } }).auto.program, false, 'an older save that follows a program picked it by hand');
-  assert.deepEqual(parseState({ auto: { program: true, sets: { a: { by: 1, until: '' }, b: { by: 'x' } }, changes: [{ id: '1', date: '2027-01-01', kind: 'sets' }, { id: '2', date: '2027-01-01', kind: 'zz' }] } }).auto,
-    { program: true, food: '', sets: { a: { by: 1, until: '' } }, block: '', since: '', changes: [{ id: '1', date: '2027-01-01', kind: 'sets', slot: '', text: '', why: '', before: '', undone: false }] });
+  assert.deepEqual(parseState({ auto: { program: true, sets: { a: { by: 1, until: '' }, b: { by: 'x' } }, asks: [{ from: '2027-01-04', n: 3 }, { from: '2027-01-11', n: 90 }, 4], changes: [{ id: '1', date: '2027-01-01', kind: 'sets' }, { id: '2', date: '2027-01-01', kind: 'zz' }] } }).auto,
+    { program: true, food: '', sets: { a: { by: 1, until: '' } }, block: '', since: '', asks: [{ from: '2027-01-04', n: 3 }], changes: [{ id: '1', date: '2027-01-01', kind: 'sets', slot: '', text: '', why: '', before: '', after: '', undone: false }] });
   assert.equal(parseState({ auto: { changes: [{ id: '1', date: '2026-12-23', kind: 'program', text: 'Programul 15 din carte: sus / jos + împins / tras / picioare, 5 zile' }] } }).auto.changes[0]?.text, 'Programul 15 din carte: Upper/Lower + Push/Pull/Legs, 5 zile');
   assert.equal(s.profile?.why, '');
   assert.equal(s.early, null);
   assert.deepEqual(parseState({ early: { from: '2026-12-22', until: '2026-12-27', start: '2026-11-30' } }).early, { from: '2026-12-22', until: '2026-12-27', start: '2026-11-30' });
   assert.throws(() => parseState('x'));
+});
+
+const lift = (id: string) => { const e = exerciseById(id); assert.ok(e, id); return e; };
+const threeSets = (kg: number, reps: number, rpe: number | null = 8) => [1, 2, 3].map(() => ({ kg, reps, rpe }));
+const eightToTen = { sets: 3, reps: [8, 10] as [number, number], earlyRpe: 8, lastRpe: 8, rest: [2, 3] as [number, number], warmups: 2 };
+
+test('a weight that was too much comes down by steps that exist, never under the empty bar', () => {
+  const after = (id: string, kg: number, reps = 8) => suggestNext(lift(id), eightToTen, threeSets(kg, reps, 10), 30);
+  assert.equal(after('bench', 60).kg, 55);
+  assert.match(after('bench', 60).note, /cobori la 55 kg/);
+  assert.equal(after('bench', 20).kg, 20, 'the empty bar is the least there is');
+  assert.match(after('bench', 20).note, /rămâi la 20 kg și oprește-te cu o repetare mai devreme/);
+  assert.equal(after('cable_lateral', 5).kg, 5, 'one step would take off a quarter');
+  assert.equal(after('pull_up', 5).kg, 2.5);
+  assert.deepEqual([after('pull_up', 2.5).kg, /renunți la greutatea în plus/.test(after('pull_up', 2.5).note)], [0, true]);
+  for (const e of EXERCISES) for (const kg of [0, 1.25, 2.5, 5, 7.5, 10, 20, 22.5, 60, 100]) {
+    const s = suggestNext(e, eightToTen, threeSets(kg, 8, 10), 30);
+    assert.ok(s.kg == null || s.kg >= 0, `${e.id} ${kg}: ${s.kg}`);
+    if (!e.assisted) assert.ok((s.kg ?? 0) <= kg, `${e.id} ${kg}: ${s.kg}`);
+  }
+});
+
+test('what the note adds is what the bar gets', () => {
+  const up = suggestNext(lift('bench'), eightToTen, threeSets(61, 10), 30);
+  assert.equal(up.kg, 62.5);
+  assert.match(up.note, /\+1,5 kg/);
+  assert.match(suggestNext(lift('cable_lateral'), eightToTen, threeSets(10, 10), 30).note, /\+1,25 kg/);
+});
+
+test('a held position is counted in seconds', () => {
+  const plank = lift('plank'), rx = { ...eightToTen, reps: [30, 60] as [number, number] };
+  assert.match(suggestNext(plank, rx, undefined, 30).note, /ține poziția/);
+  assert.match(suggestNext(plank, rx, threeSets(0, 60), 30).note, /60 de secunde/);
+  assert.match(suggestNext(plank, rx, threeSets(0, 40), 30).note, /40 de secunde/);
+  assert.match(suggestNext(plank, rx, threeSets(0, 40, 10), 30).note, /câteva secunde mai devreme/);
+});
+
+test('warm-ups climb: no step under the bar, none twice, none as heavy as the work', () => {
+  const kg = (work: number, count: number, step?: number, least?: number) => warmupSets(work, count, step, least).map((x) => x.kg);
+  assert.deepEqual(kg(40, 3, 2.5, 20), [20, 25, 35]);
+  assert.deepEqual(kg(25, 4, 2.5, 20), [20, 22.5]);
+  assert.deepEqual(kg(20, 3, 2.5, 20), []);
+  assert.deepEqual(kg(5, 3, 1.25), [2.5, 3.75]);
+  assert.deepEqual(kg(0, 3), []);
+  for (let work = 1.25; work <= 200; work += 1.25) for (const count of [1, 2, 3, 4]) for (const least of [0, 20]) {
+    const ramp = kg(work, count, 1.25, least);
+    assert.ok(ramp.every((x, i) => x > 0 && x < work && (i === 0 || x > (ramp[i - 1] ?? 0))), `${work} ${count} ${least}: ${ramp.join()}`);
+  }
+});
+
+test('the halves of a superset stay together, with seconds between them', () => {
+  let pairs = 0;
+  for (const level of LEVELS) for (const days of [2, 3, 4, 5, 6]) for (const minutes of [30, 45, 60]) {
+    for (const s of generate({ ...blankProfile(), days, weekdays: defaultWeekdays(days), minutes, level }).sessions) {
+      const by = new Map<string, number>();
+      for (const x of s.exercises) if (x.superset) { by.set(x.superset, (by.get(x.superset) ?? 0) + 1); assert.deepEqual(restOf(x), { value: '30–60', unit: 's' }); }
+      for (const [name, n] of by) assert.equal(n, 2, `${s.name} ${name}`);
+      pairs += by.size;
+    }
+  }
+  assert.ok(pairs > 0);
+});
+
+test('no session has the same exercise twice, whatever was swapped before the answers changed', () => {
+  const p = { ...blankProfile(), days: 6, weekdays: defaultWeekdays(6), minutes: 90 };
+  const legs = (q: Profile, swaps: Record<string, string>) => generate(q, swaps).sessions.find((s) => s.id === 'LEGS2')?.exercises ?? [];
+  const [hinge, , glute] = legs(p, {});
+  assert.ok(hinge && glute);
+  // the glute slot was swapped to the dumbbell deadlift; then the bar went away and the hinge slot would take the same one
+  const swaps = { [glute.slotKey]: 'db_rdl' }, home: Profile = { ...p, equipment: ['db', 'bench'] };
+  assert.equal(legs(home, {})[0]?.exerciseId, 'db_rdl');
+  const now = legs(home, swaps), ids = now.map((x) => x.exerciseId);
+  assert.equal(new Set(ids).size, ids.length, ids.join());
+  assert.equal(now.find((x) => x.slotKey === glute.slotKey)?.exerciseId, 'db_rdl', 'the choice of the user stands');
+  for (const s of generate(home, swaps).sessions) for (const x of s.exercises) assert.ok(!x.subs.some((id) => s.exercises.some((y) => y.exerciseId === id)), `${s.id} ${x.exerciseId}: ${x.subs.join()}`);
+});
+
+test('a day nothing can be done for is left out, and the program says what is missing', () => {
+  const bare = generate({ ...blankProfile(), days: 6, weekdays: defaultWeekdays(6), equipment: ['bench'] });
+  assert.ok(bare.sessions.length > 0 && bare.sessions.every((s) => s.exercises.length > 0));
+  assert.match(bare.notes[0] ?? '', /nu are exerciții pentru: spate/);
+  assert.ok(!generate(blankProfile()).notes.some((n) => n.includes('nu are exerciții')));
+});
+
+test('Romanian counts: 19 serii, 20 de serii, 101 serii', () => {
+  assert.deepEqual([0, 1, 2, 19, 20, 21, 100, 101, 119, 120].map((n) => many(n, 'serie', 'serii')), ['0 serii', '1 serie', '2 serii', '19 serii', '20 de serii', '21 de serii', '100 de serii', '101 serii', '119 serii', '120 de serii']);
+  assert.deepEqual([1, 7, 40].map((n) => noun(n, 'minut', 'minute')), ['minut', 'minute', 'de minute']);
+  assert.deepEqual(['8–10', '45–82', '12+', '30+', '20'].map((t) => upTo(t, 'repetări')), ['8–10 repetări', '45–82 de repetări', '12+ repetări', '30+ de repetări', '20 de repetări']);
+});
+
+test('only a RUNG backup is taken: another file would wipe the log', () => {
+  const mine = { ...emptyState(), profile: blankProfile(), start: '2027-01-04', sleep: { '2027-01-05': 7 } };
+  assert.deepEqual(parseBackup(JSON.stringify(mine)).sleep, { '2027-01-05': 7 });
+  for (const other of ['', '{', 'null', '[]', '{}', JSON.stringify({ v: 2, profile: {}, days: {}, weights: { '2027-01-05': 80 } })]) assert.throws(() => parseBackup(other), /copie de rezervă RUNG/, other);
+});
+
+test('a save that cannot be read is put aside, and a full phone is told apart from a saved one', () => {
+  const box = new Map<string, string>();
+  let room = true;
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: {
+      getItem: (k: string) => box.get(k) ?? null, removeItem: (k: string) => { box.delete(k); },
+      setItem: (k: string, v: string) => { if (!room) throw new Error('QuotaExceededError'); box.set(k, v); },
+    },
+  });
+  assert.deepEqual([load(), damagedSave()], [emptyState(), '']);
+  box.set(KEY, '{"v":1,"logs":');
+  assert.deepEqual([load(), damagedSave()], [emptyState(), '{"v":1,"logs":']);
+  assert.equal(save(emptyState()), true);
+  assert.deepEqual([load(), damagedSave()], [emptyState(), '{"v":1,"logs":'], 'the next save does not touch what was put aside');
+  dropDamaged();
+  assert.equal(damagedSave(), '');
+  room = false;
+  assert.equal(save(emptyState()), false);
 });

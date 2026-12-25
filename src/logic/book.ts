@@ -103,7 +103,7 @@ export const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').to
 
 export interface Hit { chapter: number; section: number; title: string; text: string }
 
-const itemText = (i: BookItem): string => (i.k === 't' ? [i.t, ...i.rows.map((r) => r.join(' · '))].join(' — ') : i.k === 'x' ? [i.t, i.en, i.m, ...i.steps, ...i.notes].join(' ') : i.t);
+const itemText = (i: BookItem): string => (i.k === 't' ? [i.t, ...i.rows.map((r) => r.filter(Boolean).join(', '))].join('; ') : i.k === 'x' ? [i.t, i.en, i.m, ...i.steps, ...i.notes].join(' ') : i.t);
 
 /** Points that hold every word of the query, title matches first. */
 export function searchBook(pack: BookPack, query: string, max = 40): Hit[] {

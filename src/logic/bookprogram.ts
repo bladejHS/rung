@@ -5,6 +5,7 @@ import type { BookDay, BookPack, BookProgram, BookRow } from './book.ts';
 import { mainMuscle, tooHeavy, volumeTargets, weeklyVolume, whyNot, type PlannedExercise, type Program, type SessionPlan } from './generator.ts';
 import type { Profile } from './profile.ts';
 import { ownTechnique } from './techniques.ts';
+import { many } from './words.ts';
 
 /** Chapter 13: a lighter week every 4–12 weeks; the author takes his at about 8. */
 export const BOOK_BLOCK = 8;
@@ -90,13 +91,20 @@ export interface Choice { e: Exercise; swapped: string; skip?: boolean }
 /** The exercise done for each row of a day: the printed one, a printed substitution, or the nearest one in the library. */
 export function choices(day: BookDay, p: Profile, picked: (row: number) => string | undefined): Choice[] {
   const lists = day.rows.map((r) => options(r, p));
-  const taken = new Set(lists.flatMap((opts, j) => opts.filter((o) => o.from === 0 && !picked(j) && !whyNot(o.e, p)).map((o) => o.e.id)));
+  // the log keeps one line per exercise and day: the user's picks stand, each of them once, and the other rows go around them
+  const hands = new Set<string>();
+  const byHand = day.rows.map((_, j) => {
+    const e = exerciseById(picked(j) ?? '');
+    if (!e || hands.has(e.id)) return undefined;
+    hands.add(e.id);
+    return e;
+  });
+  const taken = new Set([...hands, ...lists.flatMap((opts, j) => opts.filter((o) => o.from === 0 && !byHand[j] && !whyNot(o.e, p)).map((o) => o.e.id))]);
   return day.rows.map((r, j) => {
     const opts = lists[j] ?? [], own = opts.find((o) => o.from === 0)?.e;
-    const chosen = picked(j);
-    const byHand = chosen ? exerciseById(chosen) : undefined;
-    if (byHand) return { e: byHand, swapped: byHand.id === r.id || byHand.id === own?.id ? '' : 'în locul celui din tabel' };
-    const why = own ? whyNot(own, p) : 'nu e în bibliotecă';
+    const hand = byHand[j];
+    if (hand) return { e: hand, swapped: hand.id === r.id || hand.id === own?.id ? '' : 'în locul celui din tabel' };
+    const why = own ? whyNot(own, p) || (hands.has(own.id) ? 'îl ai deja în antrenament, ales de tine' : '') : 'nu e în bibliotecă';
     if (own && !why) return { e: own, swapped: '' };
     const printed = opts.find((o) => o.from > 0 && !whyNot(o.e, p) && !taken.has(o.e.id));
     if (printed) { taken.add(printed.e.id); return { e: printed.e, swapped: `${why}; înlocuirea ${printed.from} din carte` }; }
@@ -153,18 +161,18 @@ export function fromBook(b: BookProgram, p: Profile, swaps: Record<string, strin
     const top = muscles(exercises), photos = PHOTOS[kind] ?? FULL;
     const before = PHOTOS[kind] ? b.days.slice(0, i).filter((x) => dayName(x).kind === kind).length : i;
     return { id: `B${b.n}-${i + 1}`, name, focus: focus ? `${top}, ${focus}` : top, photo: photos[before % photos.length] ?? 'boxer', weekday: days[i] ?? i, exercises, minutes: Math.round(middle(d.time)), time: show(d.time) };
-  });
+  }).filter((s) => s.exercises.length > 0);
   const extra = strengthenWeak(sessions, p);
   const vol = weeklyVolume(sessions), target = volumeTargets({ level: p.level, minutes: isShort(b) ? 45 : 90, weak: [] });
   const changed = sessions.flatMap((s) => s.exercises).filter((x) => x.book?.swapped).length;
   const out = b.days.reduce((n, d) => n + d.rows.length, 0) - sessions.reduce((n, s) => n + s.exercises.length, 0);
   const notes = [
-    ...(changed ? [`${changed} ${changed === 1 ? 'exercițiu e schimbat' : 'exerciții sunt schimbate'} față de tabel, după limitările din chestionar, la rotire sau după alegerea ta. Le vezi marcate; poți reveni oricând la cele din carte.`] : []),
-    ...(out ? [`${out} ${out === 1 ? 'exercițiu e scos' : 'exerciții sunt scoase'}: nici tabelul, nici biblioteca nu au o variantă care să se potrivească limitărilor tale.`] : []),
-    ...(extra ? [`Punctele slabe (${p.weak.map((m) => MUSCLE_NAMES[m].toLowerCase()).join(', ')}) primesc câte o serie în plus la ${extra === 1 ? 'un exercițiu de izolare' : `${extra} exerciții de izolare`}. Restul e ca în tabel.`] : []),
+    ...(changed ? [`${many(changed, 'exercițiu e schimbat', 'exerciții sunt schimbate')} față de tabel, după limitările din chestionar, la rotire sau după alegerea ta. Le vezi marcate; poți reveni oricând la cele din carte.`] : []),
+    ...(out ? [`${many(out, 'exercițiu e scos', 'exerciții sunt scoase')}: nici tabelul, nici biblioteca nu au o variantă care să se potrivească limitărilor tale.`] : []),
+    ...(extra ? [`Punctele slabe (${p.weak.map((m) => MUSCLE_NAMES[m].toLowerCase()).join(', ')}) primesc câte o serie în plus la ${extra === 1 ? 'un exercițiu de izolare' : many(extra, '', 'exerciții de izolare')}. Restul e ca în tabel.`] : []),
   ];
   return {
-    split: { key: `B${b.n}`, name: splitName(b), why: `${levelName(b)} · ${goalName(b).toLowerCase()} · ${show(b.time)} de minute pe antrenament. Seriile, repetările, RPE-ul și pauzele sunt cele din tabelul din carte.`, templates: [] },
+    split: { key: `B${b.n}`, name: splitName(b), why: `${levelName(b)}, ${goalName(b).toLowerCase()}, ${show(b.time)} de minute pe antrenament. Seriile, repetările, RPE-ul și pauzele sunt cele din tabelul din carte.`, templates: [] },
     sessions, blockWeeks: BOOK_BLOCK, volume: byMuscle((m) => ({ sets: vol[m], target: target[m] })), notes, book: { n: b.n, days: b.days.length },
   };
 }

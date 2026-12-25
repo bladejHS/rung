@@ -15,7 +15,7 @@ let timer = 0;
 /** The autopilot changed something since the last copy. */
 let unsent = false;
 
-const errorText = (e: unknown) => (navigator.onLine ? `Sincronizarea nu a mers (${e instanceof Error ? e.message : 'eroare'}). Reîncerc singur.` : 'Fără internet: datele stau pe telefon și pleacă singure când revine conexiunea.');
+const errorText = () => (navigator.onLine ? 'Sincronizarea nu a mers. Reîncerc singur.' : 'Fără internet: datele stau pe telefon și pleacă singure când revine conexiunea.');
 const when = (ms: number) => new Date(ms).toLocaleString('ro-RO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 /** A session or the questionnaire in progress: nothing changes or redraws under the user's hands. */
 const occupied = () => ['session', 'quiz'].includes(route()[0] ?? '');
@@ -51,7 +51,7 @@ function changed(own: boolean): void {
   window.clearTimeout(timer);
   if (own) { unsent = true; timer = window.setTimeout(() => { void syncNow(); }, 3000); return; }
   setSyncInfo({ modified: Date.now() });
-  timer = window.setTimeout(() => { void pushNow().catch((e: unknown) => { ui.err = errorText(e); }); }, 3000);
+  timer = window.setTimeout(() => { void pushNow().catch(() => { ui.err = errorText(); }); }, 3000);
 }
 
 function savedIn(row: Record<string, unknown> | null): Copy | null {
@@ -73,10 +73,11 @@ function adopt(copy: Copy): void {
 async function takeNews(code: string): Promise<boolean> {
   const row = await pull('nutrix', code), p = state.profile;
   if (!p || occupied() || linkCode() !== code) return false;
-  const w = lastWeighIn(row), food = foodNow(row);
+  const w = lastWeighIn(row), food = foodNow(row), had = syncInfo();
   let news = false;
-  if (w && w.date > syncInfo().kgDay) {
-    setSyncInfo({ kgDay: w.date });
+  // or the same morning's, put right since
+  if (w && (w.date > had.kgDay || (w.date === had.kgDay && w.kg !== had.kg))) {
+    setSyncInfo({ kgDay: w.date, kg: w.kg });
     if (p.weightKg !== w.kg) { p.weightKg = w.kg; news = true; }
   }
   if (food && food !== state.auto.food) {
@@ -103,7 +104,7 @@ export async function syncNow(): Promise<void> {
     if (!info.pushed || info.modified > info.pushed || info.day !== today()) await pushNow();
     else setSyncInfo({ at: Date.now() });
     ui.err = '';
-  } catch (e) { ui.err = errorText(e); }
+  } catch { ui.err = errorText(); }
   if (news && !occupied()) { pilot(); render(); } else refresh();
 }
 
@@ -115,6 +116,12 @@ export function cloudInit(): void {
     else if (linkCode() && syncInfo().modified > syncInfo().pushed) void pushNow().catch(() => {});
   });
   addEventListener('online', () => { void syncNow(); });
+  // in the questionnaire the field sits in its form, where the return key would go to the next page
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' || !(ev.target instanceof HTMLInputElement) || ev.target.id !== 'linkIn') return;
+    ev.preventDefault();
+    void use();
+  });
 }
 
 const codeForm = () => '<div class="inline"><input id="linkIn" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Codul tău RUNG" placeholder="XXXX-XXXX-XXXX-XXXX"><button type="button" class="ghost" data-cloud="use">Adu datele</button></div><p class="warn" id="linkErr" hidden></p>';
@@ -152,7 +159,7 @@ async function make(): Promise<void> {
   setSyncInfo({ modified: Date.now() });
   ui.other = false; ui.err = '';
   render();
-  await pushNow().catch((e: unknown) => { ui.err = errorText(e); });
+  await pushNow().catch(() => { ui.err = errorText(); });
   refresh();
 }
 
@@ -172,15 +179,16 @@ async function use(): Promise<void> {
     if (!cloud) { fail('Codul nu are date RUNG. Verifică-l.'); return; }
     ui.other = false; ui.err = '';
     if (state.profile) { ui.found = { code, ...cloud }; render(); } else restore(code, cloud);
-  } catch (e) { fail(errorText(e)); } finally { ui.busy = false; }
+  } catch { fail(navigator.onLine ? 'Nu am putut citi datele. Încearcă din nou.' : 'Ai nevoie de internet ca să aduci datele.'); } finally { ui.busy = false; }
 }
 
 function restore(code: string, cloud: Copy): void {
+  const before = state.profile ? structuredClone(state) : null;
   setLinkCode(code);
   adopt(cloud);
   pilot();
   go('home');
-  toast('Datele tale au revenit.');
+  toast('Datele tale au revenit.', before ? () => { setLinkCode(null); Object.assign(state, before); commit(); render(); toast('Ai din nou datele de pe telefon, fără legătură.'); } : undefined);
 }
 
 export function cloudAction(act: string): void {
@@ -190,13 +198,19 @@ export function cloudAction(act: string): void {
   else if (act === 'other') { ui.other = true; ui.err = ''; render(); document.getElementById('linkIn')?.focus(); }
   else if (act === 'use') void use();
   else if (act === 'sync') void syncNow().then(() => { if (!ui.err) toast('Sincronizat.'); });
-  else if (act === 'off') { window.clearTimeout(timer); setLinkCode(null); ui.err = ''; toast('Dezlegat. Datele rămân pe telefon.'); render(); }
+  else if (act === 'off' && code) {
+    const info = syncInfo();
+    window.clearTimeout(timer);
+    setLinkCode(null); ui.err = '';
+    render();
+    toast('Dezlegat. Datele rămân pe telefon.', () => { setLinkCode(code); setSyncInfo(info); render(); void syncNow(); });
+  }
   else if (act === 'cancel') { ui.found = null; render(); }
   else if (act === 'remote' && found) { ui.found = null; restore(found.code, found); }
   else if (act === 'local' && found) {
     ui.found = null;
     setLinkCode(found.code); setSyncInfo({ modified: Date.now() });
     render();
-    void pushNow().catch((e: unknown) => { ui.err = errorText(e); }).then(refresh);
+    void pushNow().catch(() => { ui.err = errorText(); }).then(refresh);
   }
 }

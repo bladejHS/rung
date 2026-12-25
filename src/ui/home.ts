@@ -9,8 +9,9 @@ import { addDays, daysBetween, mondayOf, weekdayOf } from '../logic/dates.ts';
 import { sessionTime, type Program, type SessionPlan } from '../logic/generator.ts';
 import type { SessionLog } from '../logic/store.ts';
 import type { DayPlan } from '../logic/week.ts';
+import { noun } from '../logic/words.ts';
 import { cardioButton, cardioName, cardioRow, minuteRungs } from './cardio.ts';
-import { cardioWeek, commit, count, currentWeek, DAY_NAMES, DAY_SHORT, dateRo, esc, heroPhoto, library, picture, program, render, state, toast, today, weekPlan, weeksGone, words } from './core.ts';
+import { cardioWeek, commit, count, currentWeek, DAY_NAMES, DAY_SHORT, dateRo, esc, heroPhoto, lateSession, library, picture, program, render, state, toast, today, weekPlan, weeksGone, words } from './core.ts';
 import { dayRow, reviewCard, reviewDue } from './dayreview.ts';
 import { haptic } from './motion.ts';
 import { pilotCard } from './pilot.ts';
@@ -68,12 +69,16 @@ function tip(): string {
 function stage(prog: Program, plan: DayPlan[], cardio: CardioDay[]): string {
   const now = plan.find((d) => d.date === today()), session = prog.sessions.find((s) => s.id === now?.id);
   const c = cardio.find((x) => x.date === today()), p = state.profile;
-  const hour = new Date().getHours(), hello = hour < 11 ? 'Bună dimineața' : hour < 18 ? 'Bună ziua' : 'Bună seara';
+  const hour = new Date().getHours(), hello = hour < 4 || hour >= 18 ? 'Bună seara' : hour < 11 ? 'Bună dimineața' : 'Bună ziua';
   const facts = (list: [string, string][]) => `<p class="facts">${list.map(([b, t]) => `<span><b>${b}</b> ${t}</span>`).join('')}</p>`;
-  const time = (s: SessionPlan) => facts([[String(s.exercises.length), 'exerciții'], [sessionTime(s).replace(' min', ''), 'min']]);
+  const time = (s: SessionPlan) => facts([[String(s.exercises.length), noun(s.exercises.length, 'exercițiu', 'exerciții')], [sessionTime(s).replace(' min', ''), 'min']]);
   const poster = (over: string, title: string, focus: string, rest: string) => `<div class="poster" data-key="${esc(title)}"><p class="over">${esc(over)}</p><h2 class="${title.length > 14 ? 'long' : ''}" aria-label="${esc(title)}">${words(title)}</h2><p class="sub">${esc(focus)}</p>${rest}</div>`;
   let img = 'ridge', body = '';
-  if (now && session && !now.done) {
+  const late = lateSession(), begun = prog.sessions.find((s) => s.id === late?.sessionId);
+  if (late && begun) {
+    img = begun.photo;
+    body = poster('Început aseară', begun.name, begun.focus, `${time(begun)}<a class="primary wide cta" href="#/session/${begun.id}/${late.date}" data-carry>Continuă antrenamentul</a>`);
+  } else if (now && session && !now.done) {
     img = session.photo;
     const sets = doneIn(state.logs[logKey(today(), session.id)]).sets;
     body = poster(now.moved ? `Azi, în loc de ${(DAY_NAMES[session.weekday] ?? '').toLowerCase()}` : 'Azi', session.name, session.focus,
@@ -81,10 +86,10 @@ function stage(prog: Program, plan: DayPlan[], cardio: CardioDay[]): string {
   } else if (now && session) {
     img = session.photo;
     const log = state.logs[logKey(now.date, session.id)], { sets, reps } = doneIn(log);
-    body = poster('Făcut azi', session.name, session.focus, `${log ? facts([[String(sets), sets === 1 ? 'serie' : 'serii'], [String(reps), reps === 1 ? 'repetare' : 'repetări']]) : ''}${log ? `<a class="ghost wide cta" href="#/session/${session.id}/${now.date}" data-carry>Vezi ce ai notat</a>` : ''}`);
+    body = poster('Făcut azi', session.name, session.focus, `${log ? facts([[String(sets), noun(sets, 'serie', 'serii')], [String(reps), noun(reps, 'repetare', 'repetări')]]) : ''}${log ? `<a class="ghost wide cta" href="#/session/${session.id}/${now.date}" data-carry>Vezi ce ai notat</a>` : ''}`);
   } else if (c) {
     img = 'road';
-    body = poster(c.done ? 'Făcut azi' : 'Azi, fără sală', cardioName(c), 'Ritm ușor, constant', `${facts([[String(c.minutes), 'minute']])}${minuteRungs(c)}${cardioButton(c)}`);
+    body = poster(c.done ? 'Făcut azi' : 'Azi, fără sală', cardioName(c), 'Ritm ușor, constant', `${facts([[String(c.minutes), noun(c.minutes, 'minut', 'minute')]])}${minuteRungs(c)}${cardioButton(c)}`);
   } else {
     body = poster('Azi', 'Zi liberă', 'Mușchiul se reface între antrenamente.', state.sleep[today()] == null ? '<a class="ghost wide cta" href="#/recovery" data-carry>Notează somnul de azi-noapte</a>' : '');
   }

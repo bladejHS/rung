@@ -6,7 +6,7 @@ import {
   blankProfile, CARDIO_NAMES, CARDIOS, defaultWeekdays, JOBS, PAINS, GOAL_NAMES, JOB_NAMES, PAIN_NAMES,
   type CardioKind, type Goal, type Job, type Level, type Pain, type Profile,
 } from '../logic/profile.ts';
-import { commit, DAY_SHORT, esc, go, heroPhoto, library, parseNum, rungs, state, toast, today, words } from './core.ts';
+import { commit, DAY_SHORT, esc, go, heroPhoto, library, n1, parseNum, rungs, state, toast, today, words } from './core.ts';
 import { cloudRestoreHtml } from './cloud.ts';
 import { haptic, still } from './motion.ts';
 import { runPilot } from './pilot.ts';
@@ -37,13 +37,13 @@ function steps(): string[] {
   const d = p();
   return [
     `${heroPhoto('runner')}<div class="q-intro"><h2 aria-label="Construim programul tău">${words('Construim programul tău')}</h2>
-      <p>Zece întrebări, două minute. Din răspunsuri ies zilele, exercițiile, seriile, efortul și pauzele, după cele zece trepte ale scării.</p>
+      <p>Opt pagini scurte, cam două minute. Din răspunsuri ies zilele, exercițiile, seriile, efortul și pauzele, după cele zece trepte ale scării.</p>
       <p class="hint">Răspunsurile rămân pe telefon până legi tu aplicația de NUTRIX.</p>${cloudRestoreHtml()}</div>`,
     `<h2>Despre tine</h2>
       <label class="field">Cum să-ți spunem? Opțional<input name="name" value="${esc(d.name)}" autocomplete="off"></label>
       <label class="field">De ce te antrenezi? Opțional<input name="why" value="${esc(d.why)}" maxlength="140" autocomplete="off" placeholder="sănătate, încredere, un examen"></label>
-      <div class="grid2"><label class="field">Greutate, kg<input name="weightKg" type="text" inputmode="decimal" value="${d.weightKg}"></label>
-      <label class="field">Ore de somn<input name="sleepH" type="text" inputmode="decimal" value="${d.sleepH}"></label></div>
+      <div class="grid2"><label class="field">Greutate, kg<input name="weightKg" type="text" inputmode="decimal" value="${n1(d.weightKg)}"></label>
+      <label class="field">Ore de somn<input name="sleepH" type="text" inputmode="decimal" value="${n1(d.sleepH)}"></label></div>
       <p class="hint">Greutatea contează la Pull-Up, Dip și la aparatul asistat: acolo ridici și corpul. Somnul spune cât volum poți recupera.</p>`,
     `<h2>Cât de repede mai crești în forță?</h2><p class="hint">Cartea definește nivelul după ritmul progresului, nu după ani.</p>
       ${LEVELS.map(([v, t, x]) => card('level', v, t, x, d.level === v)).join('')}`,
@@ -54,7 +54,7 @@ function steps(): string[] {
       <span class="label">Cât durează o sesiune?</span><div class="seg">${[45, 60, 75, 90].map((n) => chip('minutes', String(n), `${n} min`, d.minutes === n, 'radio')).join('')}</div>
       <p class="hint">La 45 de minute, volumul se înjumătățește: varianta eficientă în timp a cărții.</p>`,
     `<h2>Ce ai la dispoziție?</h2><div class="chips">${EQUIP.map(([v, l]) => chip('equipment', v, l, d.equipment.includes(v))).join('')}</div>
-      <label class="field">Cea mai grea ganteră, kg<input name="dbMax" type="number" inputmode="numeric" min="2" max="80" value="${d.dbMax}"></label>`,
+      <label class="field">Cea mai grea ganteră, kg<input name="dbMax" type="text" inputmode="decimal" value="${n1(d.dbMax)}"></label>`,
     `<h2>Limitări</h2>
       <label class="toggle"><input type="checkbox" name="kneeSensitive" ${chk(d.kneeSensitive)}><span><b>Genunchi sensibili</b><small>Fără sărituri, Lunge și Bulgarian Split Squat.</small></span></label>
       <label class="toggle"><input type="checkbox" name="noAxial" ${chk(d.noAxial)}><span><b>Fără bară pe spate</b><small>Fără Barbell Squat, Hack Squat sau Good Morning.</small></span></label>
@@ -73,10 +73,14 @@ function steps(): string[] {
 
 const navHtml = (total: number) => `${step > 0 ? '<button type="button" class="ghost" data-q="back">Înapoi</button>' : ''}${step < total - 1 ? `<button type="button" class="primary" data-q="next">${step ? 'Continuă' : 'Începe'}</button>` : ''}`;
 
+/** The pages with questions: the cover and the last one are not counted. */
+const asks = (total: number) => total - 2;
+const place = (total: number) => `${Math.min(Math.max(step, 1), asks(total))} din ${asks(total)}`;
+
 export function quizHtml(): string {
   const list = steps();
   const total = list.length;
-  return `<div class="quiz"><div class="q-top">${rungs(total, step + 1)}<span>${step + 1} din ${total}</span></div>
+  return `<div class="quiz"><div class="q-top ${step ? '' : 'cover'}">${rungs(asks(total), step)}<span>${place(total)}</span></div>
     <form id="quiz" novalidate><div class="q-track" style="--step:${step}">${list.map((html, i) => `<section class="q-step ${i === 0 || i === total - 1 ? 'cover' : ''} ${i === step ? 'on' : ''}" ${i === step ? '' : 'inert'}>${html}</section>`).join('')}</div>
     <div class="q-nav">${navHtml(total)}</div></form></div>`;
 }
@@ -115,6 +119,7 @@ function check(form: HTMLFormElement): string | null {
   if (step === 1 && (x.weightKg < 35 || x.weightKg > 300)) return 'Verifică greutatea.';
   if (step === 1 && (x.sleepH < 3 || x.sleepH > 14)) return 'Verifică orele de somn.';
   if (step === 5 && !x.equipment.length) return 'Alege cel puțin un tip de echipament.';
+  if (step === 5 && x.equipment.includes('db') && (x.dbMax < 2 || x.dbMax > 80)) return 'Verifică cea mai grea ganteră: între 2 și 80 kg.';
   return null;
 }
 
@@ -127,8 +132,9 @@ function moveTo(form: HTMLFormElement, next: number): void {
   // what the last step complained about is behind now
   document.getElementById('toast')?.classList.remove('on');
   const top = document.querySelector<HTMLElement>('.q-top span'), nav = form.querySelector<HTMLElement>('.q-nav');
-  if (top) top.textContent = `${step + 1} din ${list.length}`;
-  document.querySelectorAll('.q-top .rungs b').forEach((b, i) => b.classList.toggle('on', i <= step));
+  if (top) top.textContent = place(list.length);
+  top?.parentElement?.classList.toggle('cover', step === 0);
+  document.querySelectorAll('.q-top .rungs b').forEach((b, i) => b.classList.toggle('on', i < step));
   if (nav) nav.innerHTML = navHtml(list.length);
   haptic();
 }

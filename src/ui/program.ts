@@ -6,7 +6,7 @@ import { TECHNIQUES } from '../data/techniques.ts';
 import { many } from '../logic/autopilot.ts';
 import type { CardioDay } from '../logic/cardio.ts';
 import { addDays, mondayOf, weekdayOf } from '../logic/dates.ts';
-import { forWeek, sessionTime, whyNot, type PlannedExercise, type Program, type SessionPlan, type WeekPlan } from '../logic/generator.ts';
+import { forWeek, restOf, sessionTime, whyNot, type PlannedExercise, type Program, type SessionPlan, type WeekPlan } from '../logic/generator.ts';
 import type { DayPlan } from '../logic/week.ts';
 import { chapterLink } from './book.ts';
 import { cardioName, cardioPart, cardioRow, cardioTick, minuteRungs } from './cardio.ts';
@@ -15,13 +15,13 @@ import { logKey } from './home.ts';
 import { changeHtml } from './pilot.ts';
 
 /** The effort of the first sets, and of the last one when it differs. */
-export const effort = (early: string | number, last: string | number, sets: number) => `RPE ${early}${sets > 1 && String(last) !== String(early) ? `, ultima ${last}` : ''}`;
+export const effort = (early: string | number, last: string | number, sets: number) => (sets > 1 && String(last) !== String(early) ? `RPE ${early}, ultima ${last}` : `RPE ${last}`);
 
 /** Sets and reps big, effort and rest after them; a book program shows its numbers as printed. */
 function numbers(x: PlannedExercise): string {
   const e = exerciseById(x.exerciseId);
-  const reps = x.book ? x.book.reps : `${range(x.reps)}${e?.timed ? ' s' : ''}`;
-  return `<span class="rx"><b>${x.sets} × ${reps}</b><span>${x.book ? effort(x.book.early, x.book.last, x.sets) : effort(x.earlyRpe, x.lastRpe, x.sets)}</span><span>pauză ${x.book ? x.book.rest : range(x.rest, ' min')}</span></span>`;
+  const reps = x.book ? x.book.reps : `${range(x.reps)}${e?.timed ? ' s' : ''}`, rest = restOf(x);
+  return `<span class="rx"><b>${x.sets} × ${reps}</b><span>${x.book ? effort(x.book.early, x.book.last, x.sets) : effort(x.earlyRpe, x.lastRpe, x.sets)}</span><span>pauză ${rest.value} ${rest.unit}</span></span>`;
 }
 
 /** Sets on top of the program's own, or under them, said next to the numbers. */
@@ -51,7 +51,7 @@ function sessionDay(s: SessionPlan, d: DayPlan | undefined, c: CardioDay | undef
   return `<details class="wk ${done ? 'done' : ''} ${date === today() ? 'now' : ''}" data-in data-lends data-key="${s.id}"><summary>${leaf(date, s.photo, done)}
       <span class="txt"><b>${esc(s.name)}</b><small>${esc(note)}</small>${c ? `<small class="then">${c.done ? 'Cardio făcut' : 'Apoi cardio'}, ${c.minutes} min</small>` : ''}</span>${CHEVRON}</summary>
     <div class="wk-in"><ul class="exs">${s.exercises.map((x, i) => exerciseLine(forWeek(x, w, prog.blockWeeks), i)).join('')}</ul>${c ? cardioRow(c, true) : ''}
-      <a class="${done ? 'ghost' : 'primary'} wide" data-carry href="#/session/${s.id}${logged ? `/${date}` : ''}">${done ? 'Vezi ce ai notat' : 'Deschide antrenamentul'}</a><p class="hint center">${sessionTime(s)}, ${s.exercises.length} exerciții${moved}</p></div></details>`;
+      <a class="${done ? 'ghost' : 'primary'} wide" data-carry href="#/session/${s.id}${date && (logged || !done) ? `/${date}` : ''}">${logged ? 'Vezi ce ai notat' : 'Deschide antrenamentul'}</a><p class="hint center">${sessionTime(s)}, ${many(s.exercises.length, 'exercițiu', 'exerciții')}${moved}</p></div></details>`;
 }
 
 /** The week from Monday to Sunday, each day with what it holds. */
@@ -108,7 +108,7 @@ function blockPart(prog: Program, w: WeekPlan): string {
       ${blockLadder(prog, w)}</section>
     <section class="sect" data-in><h2>Volum pe săptămână</h2><p class="hint">Serii grele pe grupă. Banda arată intervalul din tabel pentru nivelul tău; bicepsul și tricepsul se numără doar din izolare.</p>${vol}</section>
     ${changes.length ? `<section class="sect" data-in><h2>Schimbat în blocul acesta</h2>${changes.map(changeHtml).join('')}</section>` : ''}
-    <section class="sect" data-in><h2>${prog.book ? `Programul ${prog.book.n} din carte` : 'Programul tău'}</h2><p class="why-in">${esc(prog.split.why.replace(/ · /g, ', '))}</p>${prog.notes.length ? `<ul class="bpoints">${prog.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}${source}</section>
+    <section class="sect" data-in><h2>${prog.book ? `Programul ${prog.book.n} din carte` : 'Programul tău'}</h2><p class="why-in">${esc(prog.split.why)}</p>${prog.notes.length ? `<ul class="bpoints">${prog.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}${source}</section>
     ${chapterLink(8, 'Volumul: câte serii pe săptămână')}
     ${chapterLink(13, 'Periodizarea: blocuri și descărcări')}`;
 }

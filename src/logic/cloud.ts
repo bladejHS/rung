@@ -14,8 +14,8 @@ const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROW: Record<App, string> = { rung: 'hybrid', nutrix: 'nutrix' };
 export type App = 'rung' | 'nutrix';
 
-/** `day`: the day of the last copy. `kgDay`: the last weigh-in taken from NUTRIX. */
-export interface SyncInfo { modified: number; pushed: number; at: number; day: string; kgDay: string }
+/** `day`: the day of the last copy. `kgDay` and `kg`: the last weigh-in taken from NUTRIX. */
+export interface SyncInfo { modified: number; pushed: number; at: number; day: string; kgDay: string; kg: number }
 
 export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
@@ -43,7 +43,7 @@ export function syncInfo(): SyncInfo {
   let v: unknown = null;
   try { v = JSON.parse(localStorage.getItem(SYNC_KEY) ?? 'null'); } catch { v = null; }
   const r = isRecord(v) ? v : {};
-  return { modified: num(r['modified']), pushed: num(r['pushed']), at: num(r['at']), day: str(r['day']), kgDay: str(r['kgDay']) };
+  return { modified: num(r['modified']), pushed: num(r['pushed']), at: num(r['at']), day: str(r['day']), kgDay: str(r['kgDay']), kg: num(r['kg']) };
 }
 export const setSyncInfo = (patch: Partial<SyncInfo>): void => write(SYNC_KEY, JSON.stringify({ ...syncInfo(), ...patch }));
 

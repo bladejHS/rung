@@ -4,6 +4,7 @@
 import { EXERCISES, exerciseById, isLowerAbs, MUSCLE_NAMES, MUSCLES, type Exercise, type Pattern } from '../data/exercises.ts';
 import { usable } from '../logic/generator.ts';
 import { bestE1rm, e1rm, historyOf, maxTests, PCT_TABLE, type TestStep } from '../logic/progress.ts';
+import { many } from '../logic/words.ts';
 import { techniqueSection } from './advanced.ts';
 import { bookChecklist, chapterLink } from './book.ts';
 import { CHEVRON, count, esc, hero, n1, parseNum, program, rungs, state } from './core.ts';
@@ -35,6 +36,7 @@ const load = (best: number, pct: number) => n1(Math.round((best * pct) / 100 / 2
 const pctTable = (best: number) => `<figure class="tbl"><div class="scroll"><table><thead><tr><th>Din maxim</th><th>Greutate</th><th>Cel mult</th><th>De lucru, RPE 7–9</th></tr></thead><tbody>${PCT_TABLE.map(([pct, most, work]) => `<tr><td>${pct}%</td><td>${load(best, pct)} kg</td><td>${most} rep.</td><td>${work === '—' ? work : `${work} rep.`}</td></tr>`).join('')}</tbody></table></div></figure>`;
 
 export function maxText(kg: number, reps: number, rpe: number | null): string {
+  if (kg > 600 || reps > 30) return '<p class="hint">Verifică numerele: greutatea în kg și cel mult 30 de repetări.</p>';
   const best = e1rm(kg, reps, rpe);
   if (!best) return '<p class="hint">Scrie greutatea și repetările.</p>';
   const tests = maxTests(best);
@@ -62,7 +64,7 @@ export function techniqueHtml(): string {
   const groups = GROUPS.map(([name, pats]) => {
     const list = EXERCISES.filter((e) => pats.includes(e.pattern)), own = list.filter((e) => mine.has(e.id)).length;
     const about = (e: Exercise) => (mine.has(e.id) ? 'În programul tău' : p && !usable(e, p) ? 'Nu se potrivește limitărilor tale' : musclesOf(e, 0.75));
-    return `<details class="fold"><summary><span class="txt"><b>${name}</b><small>${list.length} exerciții${own ? `, ${own} în programul tău` : ''}</small></span>${CHEVRON}</summary>
+    return `<details class="fold"><summary><span class="txt"><b>${name}</b><small>${many(list.length, 'exercițiu', 'exerciții')}${own ? `, ${own} în programul tău` : ''}</small></span>${CHEVRON}</summary>
       ${list.map((e) => `<a href="#/ex/${e.id}" class="item ${p && !usable(e, p) ? 'off' : ''} ${mine.has(e.id) ? 'mine' : ''}"><span class="txt"><b>${esc(e.name)}</b><small>${esc(about(e))}</small></span></a>`).join('')}</details>`;
   }).join('');
   return `${hero('balance', 'Tehnică', 'Coborâre controlată, amplitudine completă, același standard la fiecare repetare.')}
@@ -95,7 +97,8 @@ const PACE = [0, 2200, 4400, 7400, 11000];
 let steps: number[] = [];
 export function runPillar(button: HTMLElement): void {
   const list = [...document.querySelectorAll<HTMLElement>('.pillar li')];
-  const running = steps.length > 0;
+  // started before leaving the screen, it is over for the one drawn since
+  const running = steps.length > 0 && button.textContent === 'Oprește';
   steps.forEach((t) => window.clearTimeout(t));
   steps = [];
   list.forEach((li) => li.classList.remove('lit', 'past'));

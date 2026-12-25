@@ -1,12 +1,12 @@
 /* The review of the day (logic/dayreview.ts) as a ladder: a whole rung for what went well, a broken one for what did not, an
    open one for what to step on next. On Azi it comes by itself once the day can be judged; every day behind has it on a
    screen of its own. */
-import { signsNow } from '../logic/autopilot.ts';
+import { askedIn, signsNow } from '../logic/autopilot.ts';
 import { addDays, mondayOf, weekdayOf } from '../logic/dates.ts';
 import { reviewDay, type DayFacts, type DayReview, type Say, type Worked } from '../logic/dayreview.ts';
 import type { SessionLog } from '../logic/store.ts';
 import { chapterRef } from './book.ts';
-import { cardioAsked, cardioWeek, currentWeek, dateRo, esc, hero, library, planOn, program, situation, state, today, weekPlan } from './core.ts';
+import { cardioAsked, cardioWeek, currentWeek, dateRo, esc, hero, lateSession, library, planOn, program, situation, state, today, weekPlan } from './core.ts';
 
 /** The hour from which a day can be judged, and the later one while its session still waits. */
 const EVENING = 20, LATE = 22;
@@ -34,7 +34,7 @@ function factsOf(date: string): DayFacts | null {
     date, over, profile, sessions: prog.sessions, blockWeeks: prog.blockWeeks, logs, worked,
     missed: open ? { name: open.name, to: weekdayOf(date) < 6 ? morning.find((d) => d.id === open.id)?.date ?? '' : '' } : null,
     ahead: ahead && ahead.date >= today() ? ahead : null,
-    week: { done: new Set(logs.filter((l) => l.done && l.date >= monday && l.date <= date).map((l) => l.sessionId)).size, planned: prog.sessions.length },
+    week: { done: new Set(logs.filter((l) => l.done && l.date >= monday && l.date <= date).map((l) => l.sessionId)).size, planned: monday === mondayOf(today()) ? prog.sessions.length : askedIn(state.auto, monday, prog.sessions.length) },
     cardio: minutes > 0 ? { minutes, done: true } : ride && date >= since() ? { minutes: ride.minutes, done: false } : null,
     rides: { times: later.length, minutes: later[0]?.minutes ?? 0 }, sleep: state.sleep[date] ?? null, signs: over ? [] : signsNow(s), easing: s.week.deload,
   };
@@ -54,6 +54,7 @@ export function reviewDue(): boolean {
 // ---- the last day whose review was on the screen: a missed evening is offered the next morning
 const SEEN = 'rung:day';
 const lastSeen = (): string => { try { return localStorage.getItem(SEEN) ?? ''; } catch { return ''; } };
+export const forgetDay = (): void => { try { localStorage.removeItem(SEEN); } catch { /* storage blocked: nothing was kept */ } };
 export function markDay(date: string): void {
   try { if (date > lastSeen() && date <= today()) localStorage.setItem(SEEN, date); } catch { /* storage blocked: it is offered once more */ }
 }
@@ -84,7 +85,8 @@ export function reviewCard(): string {
     if (r) markDay(now);
     return r ? `<section class="sect review" data-key="review"><h2 class="verdict" data-in>${esc(r.title)}</h2>${ladder(r)}</section>` : '';
   }
-  const r = before >= since() && lastSeen() < before ? reviewOf(before) : null;
+  // past midnight, with a session still open, the evening is not over
+  const r = before >= since() && lastSeen() < before && !lateSession() ? reviewOf(before) : null;
   return r ? `<section class="plate due" data-in data-key="before"><div><b>Cum a fost ieri</b><p class="hint">${esc(r.title)}</p></div><a class="ghost small" href="#/ziua/${before}">Vezi</a></section>` : '';
 }
 

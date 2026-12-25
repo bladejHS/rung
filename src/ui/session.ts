@@ -2,15 +2,15 @@
    takes one tap; the rest starts by itself and asks how hard the set was, and the answer corrects the next one. When an
    exercise is done it folds and the next opens. Everything is saved as it is typed, and after the last set the session
    closes itself. */
-import { exerciseById, type Exercise } from '../data/exercises.ts';
+import { barOf, exerciseById, type Exercise } from '../data/exercises.ts';
 import { TECHNIQUES } from '../data/techniques.ts';
 import { many } from '../logic/autopilot.ts';
-import { forWeek, sessionTime, warmupSets, type PlannedExercise, type WeekPlan } from '../logic/generator.ts';
+import { forWeek, restOf, sessionTime, warmupSets, type PlannedExercise, type WeekPlan } from '../logic/generator.ts';
 import { nextTime } from '../logic/nexttime.ts';
 import { correctSet, lastDone, loadOf, recordsIn, type SetLog } from '../logic/progress.ts';
 import type { SessionLog } from '../logic/store.ts';
 import { beyondHtml, dropNow, suitsHtml } from './advanced.ts';
-import { CHEVRON, commit, count, currentWeek, dateRo, esc, go, hero, heroPhoto, n1, parseNum, program, range, state, SWAP, TICK, toast, today, weekPlan, words } from './core.ts';
+import { CHEVRON, commit, count, currentWeek, dateRo, esc, go, hero, heroPhoto, kilos, n1, parseNum, program, range, state, SWAP, TICK, toast, today, weekPlan, words } from './core.ts';
 import { dayOf, doneIn, logKey } from './home.ts';
 import { fold, haptic, still, watch } from './motion.ts';
 import { shiftText } from './program.ts';
@@ -19,14 +19,14 @@ import { SIGNS_AFTER, signChips } from './recovery.ts';
 /** "60 kg × 10, 9, 8", or each set with its own weight when it changed. */
 function setsText(sets: SetLog[], unit: string, kgName: string): string {
   const same = sets.every((s) => s.kg === sets[0]?.kg);
-  const kg = (v: number) => (v > 0 ? `${n1(v)} ${kgName} × ` : '');
+  const kg = (v: number) => (v > 0 ? `${kilos(v)} ${kgName} × ` : '');
   return same ? `${kg(sets[0]?.kg ?? 0)}${sets.map((s) => s.reps).join(', ')} ${unit}` : sets.map((s) => `${kg(s.kg)}${s.reps}`).join(', ');
 }
 
 function logFor(id: string, date: string, create: boolean): SessionLog | undefined {
   const key = logKey(date, id);
   if (!state.logs[key] && create) {
-    const w = currentWeek();
+    const w = currentWeek(date);
     state.logs[key] = { sessionId: id, date, week: w.week, block: w.block, entries: [], done: false, light: w.deload, note: '' };
   }
   return state.logs[key];
@@ -38,15 +38,23 @@ const dayFor = (arg?: string) => (arg && /^\d{4}-\d{2}-\d{2}$/.test(arg) && arg 
 const RPE_OPTIONS = [5, 6, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 const unitOf = (e: Exercise) => (e.timed ? 's' : 'rep.');
 const kgOf = (e: Exercise) => (e.assisted ? 'kg ajutor' : 'kg');
+const isNumber = (text: string) => /^\d+([.,]\d+)?$/.test(text);
 
-/** The prescription in numbers, the effort of the last set on its own when it differs: the book's own, or the app's. */
+/** What cannot be a real set: a comma that slipped, or two numbers typed as one. */
+function strange(e: Exercise, set: SetLog): string {
+  if (set.kg < 0 || set.kg > 600) return `Verifică greutatea: ${kilos(set.kg)} kg.`;
+  return set.reps < 0 || set.reps > (e.timed ? 900 : 200) ? `Verifică ${e.timed ? 'secundele' : 'repetările'}: ${set.reps}.` : '';
+}
+
+/** The prescription in numbers, the effort of the last set on its own when it differs: the book's own, or the app's. A set
+ *  alone, as in a deload, is the last one. */
 function spec(x: PlannedExercise, e: Exercise): string {
   const fact = (value: string, label: string) => `<div><dt>${esc(label)}</dt><dd class="${value.length > 5 ? 'long' : ''}">${esc(value)}</dd></div>`;
-  const rpe = (early: string, last: string) => `${fact(early, 'RPE')}${x.sets > 1 && early !== last ? fact(last, 'la ultima') : ''}`;
-  const sets = fact(String(x.sets), x.sets === 1 ? 'serie' : 'serii');
-  if (!x.book) return `${sets}${fact(range(x.reps), e.timed ? 'secunde' : 'repetări')}${rpe(n1(x.earlyRpe), n1(x.lastRpe))}${fact(range(x.rest), 'min pauză')}`;
-  const { reps, early, last, rest } = x.book;
-  return `${sets}${fact(reps.replace(/ ?s$/, ''), /s$/.test(reps) ? 'secunde' : 'repetări')}${rpe(early, last)}${fact(rest.replace(/ ?min$/, ''), 'min pauză')}`;
+  const rpe = (early: string, last: string) => (x.sets > 1 && early !== last ? `${fact(early, 'RPE')}${fact(last, 'la ultima')}` : fact(last, 'RPE'));
+  const sets = fact(String(x.sets), x.sets === 1 ? 'serie' : 'serii'), r = restOf(x), pause = fact(r.value, r.unit === 's' ? 'sec pauză' : 'min pauză');
+  if (!x.book) return `${sets}${fact(range(x.reps), e.timed ? 'secunde' : 'repetări')}${rpe(n1(x.earlyRpe), n1(x.lastRpe))}${pause}`;
+  const { reps, early, last } = x.book;
+  return `${sets}${fact(reps.replace(/ ?s$/, ''), /s$/.test(reps) ? 'secunde' : 'repetări')}${rpe(early, last)}${pause}`;
 }
 
 const inShort = (x: PlannedExercise, e: Exercise) => `${x.sets} × ${x.book ? x.book.reps : `${range(x.reps)}${e.timed ? ' s' : ''}`}`;
@@ -57,7 +65,7 @@ function howTo(x: PlannedExercise, e: Exercise, light: boolean): string {
     ${x.role === 'primary' ? '<a class="brace" href="#/technique">Înainte de fiecare serie: umeri, șolduri, inspiri, încordezi.</a>' : ''}
     ${e.focus ? `<p class="focus">${esc(e.focus)}</p>` : ''}
     <ul class="bpoints">${e.cues.map((c) => `<li>${esc(c)}</li>`).join('')}${e.timed ? '' : '<li>Coborâre controlată, 1–3 secunde.</li>'}</ul>
-    ${x.book ? `<p class="hint">În carte: ${x.book.warmups} serii de încălzire${x.book.time ? `, cam ${x.book.time} minute pentru tot exercițiul` : ''}.</p>` : ''}
+    ${x.book ? `<p class="hint">În carte: ${x.book.warmups === '1' ? 'o serie' : `${x.book.warmups} serii`} de încălzire${x.book.time ? `, cam ${x.book.time} minute pentru tot exercițiul` : ''}.</p>` : ''}
     ${x.technique || light ? '' : suitsHtml(e)}
     <div class="btns"><a class="ghost small" href="#/ex/${e.id}">Fișa exercițiului</a>${x.subs.length ? `<button class="ghost small" data-swap="${x.slotKey}">${SWAP}Schimbă exercițiul</button>` : ''}</div></div></details>`;
 }
@@ -75,20 +83,27 @@ function exerciseCard({ x, usual, i, open, partners, place }: Row, log: SessionL
   const body = state.profile.weightKg, kgName = kgOf(e), unit = unitOf(e);
   const ramps = work <= 0 ? [] : e.assisted
     ? warmupSets(loadOf(e, work, body), x.warmups, 0).map((r) => ({ ...r, kg: Math.round((body - r.kg) / e.step) * e.step }))
-    : warmupSets(work, x.warmups, e.step || 2.5);
+    : warmupSets(work, x.warmups, e.step || 2.5, barOf(e));
   const pause = Math.round((x.rest[0] + (x.rest[1] - x.rest[0]) * 0.25) * 60);
-  const rows = Array.from({ length: x.sets }, (_, j) => {
+  const targetOf = (j: number) => (j >= x.sets - 1 ? x.lastRpe : x.earlyRpe);
+  // the sets left go on from the last one done today: the same weight, or the one its RPE asked for
+  const made = logged.reduce((n, s, j) => (s.reps > 0 ? j + 1 : n), 0), lastSet = logged[made - 1];
+  const going = lastSet ? correctSet(e, lastSet.kg, lastSet.rpe, targetOf(made - 1), state.profile.dbMax)?.kg ?? lastSet.kg : 0;
+  const next = lastSet && (going > 0 || e.body) ? going : sug.kg;
+  // a set the program no longer asks for stays on the screen as long as it is in the log
+  const rows = Array.from({ length: Math.max(x.sets, made) }, (_, j) => {
     const s = logged[j], on = !!s && s.reps > 0;
-    const target = j === x.sets - 1 ? x.lastRpe : x.earlyRpe;
-    return `<div class="set ${on ? 'done' : ''} ${x.technique && j === x.sets - 1 ? 'more' : ''}" data-ex="${e.id}" data-i="${j}" data-rpe="${target}">
+    const target = targetOf(j);
+    return `<div class="set ${on ? 'done' : ''} ${x.technique && j === x.sets - 1 ? 'more' : ''} ${j >= x.sets ? 'extra' : ''}" data-ex="${e.id}" data-i="${j}" data-rpe="${target}">
       <span class="n">${j + 1}</span>
-      <input inputmode="decimal" name="kg" autocomplete="off" placeholder="${sug.kg != null ? n1(sug.kg) : 'kg'}" value="${s && s.kg ? n1(s.kg) : ''}" aria-label="${e.assisted ? 'Kilograme de ajutor' : 'Kilograme'}, seria ${j + 1}">
+      <input inputmode="decimal" name="kg" autocomplete="off" placeholder="${next != null ? kilos(next) : 'kg'}" value="${s && s.kg ? kilos(s.kg) : ''}" aria-label="${e.assisted ? 'Kilograme de ajutor' : 'Kilograme'}, seria ${j + 1}">
       <input inputmode="numeric" name="reps" autocomplete="off" placeholder="${esc(sug.reps)}" value="${s && s.reps ? s.reps : ''}" aria-label="${e.timed ? 'Secunde' : 'Repetări'}, seria ${j + 1}">
       <select name="rpe" aria-label="RPE, seria ${j + 1}"><option value="">${n1(target)}</option>${RPE_OPTIONS.map((r) => `<option value="${r}" ${s?.rpe === r ? 'selected' : ''}>${n1(r)}</option>`).join('')}</select>
       <button class="tick" data-tick="${pause}" aria-pressed="${on}" aria-label="Seria ${j + 1} făcută">${TICK}</button></div>`;
   }).join('');
   const done = logged.filter((s) => s.reps > 0), full = done.length >= x.sets;
-  const easy = ramps.length ? ramps.map((r, j) => `<i>${n1(r.kg)}${j ? '' : ` ${kgName}`} × ${r.reps}</i>`).join('') : x.warmups > 0 ? `<i>${x.warmups} ${x.warmups === 1 ? 'serie ușoară' : 'serii, la 45–85% din greutatea de lucru'}</i>` : '';
+  const easy = ramps.length ? ramps.map((r, j) => `<i>${kilos(r.kg)}${j ? '' : ` ${kgName}`} × ${r.reps}</i>`).join('')
+    : x.warmups > 0 ? `<i>${work > 0 ? 'o serie ușoară, fără greutate' : x.warmups === 1 ? 'o serie ușoară' : `${x.warmups} serii, la 45–85% din greutatea de lucru`}</i>` : '';
   return `<details class="exc ${full ? 'full' : ''} ${place}" id="ex-${e.id}" data-key="${x.slotKey}|${e.id}" data-in ${x.superset ? `data-ss="${esc(x.superset)}"` : ''} data-short="${esc(inShort(x, e))}" ${x.technique ? `data-then="${esc(TECHNIQUES[x.technique].name.toLowerCase())}"` : ''} ${open ? 'open' : ''}>
     <summary><span class="no"><b>${i + 1}</b>${TICK}</span><span class="txt"><b>${esc(e.name)}</b><small data-sum>${esc(done.length ? setsText(done, unit, kgName) : inShort(x, e))}</small></span>${CHEVRON}</summary>
     <div class="exc-in">
@@ -113,9 +128,14 @@ export function sessionHtml(id: string, dateArg?: string): string {
   if (!prog || !s) return '<div class="pad gone"><h1>Antrenamentul acesta nu mai e în programul de acum.</h1><a class="primary wide" href="#/home">Înapoi la Azi</a></div>';
   const date = dayFor(dateArg);
   const planned = dateArg && dateArg > date ? dateArg : date;
-  const w = currentWeek();
+  const w = currentWeek(date);
   const log = logFor(s.id, date, false);
   const list = s.exercises.map((x) => forWeek(x, w, prog.blockWeeks));
+  // logged before the exercise was changed for another one
+  const others = (log?.entries ?? []).flatMap((y) => {
+    const e = exerciseById(y.exerciseId), sets = y.sets.filter((z) => z.reps > 0);
+    return e && sets.length && !list.some((x) => x.exerciseId === e.id) ? [`${e.name}, ${setsText(sets, unitOf(e), kgOf(e))}`] : [];
+  });
   const at = log?.done ? undefined : list.find((x) => leftIn(x, log) > 0);
   const isOpen = (x: PlannedExercise) => !!at && (x === at || (!!at.superset && x.superset === at.superset));
   const all = list.map((x, i) => {
@@ -132,6 +152,7 @@ export function sessionHtml(id: string, dateArg?: string): string {
     <details class="exc warm" data-in data-key="warm"><summary><span class="no"><b>5′</b></span><span class="txt"><b>Încălzire generală</b><small>5–10 minute, cardio ușor și balansuri</small></span>${CHEVRON}</summary>
       <div class="exc-in"><p>Bicicletă, eliptică sau mers. Apoi câte 10 pe fiecare parte: balansuri de brațe, cercuri de brațe, balansuri de picior înainte și înapoi, apoi lateral. Dacă vrei, 15 rotații externe la scripete pe fiecare braț.</p></div></details>
     ${all}
+    ${others.length ? `<p class="aside" data-in>Notat înainte de schimbare: ${esc(others.join('; '))}</p>` : ''}
     <section class="sect" data-in><h2>Cum a mers?</h2><label class="field"><span class="sr">Notă</span><textarea name="note" rows="3" data-note placeholder="Ce a mers bine, ce a durut, ce schimbi">${esc(log?.note ?? '')}</textarea></label>
       <p class="hint">Bifează doar ce simți. La două semne deodată, descărcarea pornește singură.</p><div class="chips">${signChips(SIGNS_AFTER)}</div></section>
     <button class="primary wide" data-finish data-in>${finishText(!!log?.done)}</button>
@@ -158,17 +179,30 @@ export async function keepAwake(on: boolean): Promise<void> {
 let timer = 0;
 let ends = 0;
 let total = 0;
+let hiding = 0;
 /** Takes the answer about the set just done; null while there is nothing to answer. */
 let rateSet: ((rpe: number) => string) | null = null;
 
-function beep(): void {
+let sound: AudioContext | null = null;
+/** Called from the tap on a set: an iPhone lets a page be heard only through a sound started by a tap, and the rest ends long after it. */
+function wakeSound(): void {
   try {
-    const ac = new AudioContext();
-    const o = ac.createOscillator(), g = ac.createGain();
+    sound ??= new AudioContext();
+    if (sound.state !== 'running') void sound.resume().catch(() => { /* not allowed: the screen still tells */ });
+  } catch { sound = null; /* no audio on this device */ }
+}
+
+/** Nothing to hear until the next set: the sound does not run for nothing. */
+const hush = () => { if (!ends) void sound?.suspend().catch(() => { /* already closed */ }); };
+
+function beep(): void {
+  if (sound) {
+    const o = sound.createOscillator(), g = sound.createGain();
     o.frequency.value = 880; g.gain.value = 0.08;
-    o.connect(g).connect(ac.destination);
-    o.start(); o.stop(ac.currentTime + 0.25);
-  } catch { /* no audio: the vibration and the screen still tell */ }
+    o.connect(g).connect(sound.destination);
+    o.start(); o.stop(sound.currentTime + 0.25);
+    window.setTimeout(hush, 600);
+  }
   navigator.vibrate?.([120, 80, 120]);
 }
 
@@ -191,11 +225,13 @@ function paintTimer(): void {
     beep();
     el.classList.add('end');
     if (t) t.textContent = 'Începe';
-    window.setTimeout(() => el.classList.remove('on', 'end', 'last'), 2600);
+    hiding = window.setTimeout(() => el.classList.remove('on', 'end', 'last'), 2600);
   }
 }
 
 function startRest(sec: number, next: string, ask: string): void {
+  // the last rest may still be saying goodbye
+  window.clearTimeout(hiding);
   total = sec; ends = Date.now() + sec * 1000;
   const el = document.getElementById('rest'), line = el?.querySelector('[data-next]'), question = el?.querySelector('[data-ask]');
   el?.classList.remove('end', 'said');
@@ -207,7 +243,7 @@ function startRest(sec: number, next: string, ask: string): void {
   paintTimer();
 }
 
-export function stopRest(): void { ends = 0; rateSet = null; window.clearInterval(timer); paintTimer(); }
+export function stopRest(): void { ends = 0; rateSet = null; window.clearInterval(timer); paintTimer(); hush(); }
 export const addRest = (sec: number) => { if (ends) { ends += sec * 1000; total += sec; haptic(); paintTimer(); } };
 
 /** How many reps were left in the tank, tapped during the rest: it becomes the set's RPE and corrects the next set. */
@@ -239,12 +275,19 @@ function correctNext(row: HTMLElement): string {
   out.textContent = fix?.note ?? '';
   out.hidden = !fix;
   const kg = fix?.kg ?? set.kg;
-  if (kg > 0) for (const r of left) { const input = r.querySelector<HTMLInputElement>('[name="kg"]'); if (input) input.placeholder = n1(kg); }
-  return fix?.note ?? (left.length ? (kg > 0 ? `Notat. Rămâi la ${n1(kg)} ${kgOf(e)}.` : 'Notat. La fel și seria următoare.') : 'Notat. Data viitoare pornesc de aici.');
+  if (kg > 0 || e.body) for (const r of left) { const input = r.querySelector<HTMLInputElement>('[name="kg"]'); if (input) input.placeholder = kilos(kg); }
+  return fix?.note ?? (left.length ? (kg > 0 ? `Notat. Rămâi la ${kilos(kg)} ${kgOf(e)}.` : 'Notat. La fel și seria următoare.') : 'Notat. Data viitoare pornesc de aici.');
 }
 
 const cardsIn = (root: HTMLElement) => [...root.querySelectorAll<HTMLDetailsElement>('.exc[id]')];
-const undone = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('.set[data-ex]:not(.done)')];
+/** The sets still to do; one the program does not ask for is not missed when it is taken back. */
+const undone = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>('.set[data-ex]:not(.done, .extra)')];
+
+/** The weight field of a set that needs one, while nobody knows it: neither typed nor suggested. */
+function noWeight(row: HTMLElement): HTMLInputElement | null {
+  const e = exerciseById(row.dataset['ex'] ?? ''), kg = row.querySelector<HTMLInputElement>('[name="kg"]');
+  return e && kg && e.step > 0 && !e.body && !kg.value.trim() && !isNumber(kg.placeholder) ? kg : null;
+}
 const groupOf = (c: HTMLElement, root: HTMLElement) => cardsIn(root).filter((x) => x === c || (!!c.dataset['ss'] && x.dataset['ss'] === c.dataset['ss']));
 const reach = (el: HTMLElement, block: ScrollLogicalPosition) => el.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block });
 
@@ -305,13 +348,13 @@ export function sessionBind(id: string, dateArg?: string): void {
   const date = dayFor(dateArg);
   const root = document.querySelector<HTMLElement>('.session-view');
   if (!root) return;
-  const planned = () => { const w = currentWeek(), prog = program(); return prog?.sessions.find((x) => x.id === id)?.exercises.map((x) => forWeek(x, w, prog.blockWeeks)) ?? []; };
+  const planned = () => { const w = currentWeek(date), prog = program(); return prog?.sessions.find((x) => x.id === id)?.exercises.map((x) => forWeek(x, w, prog.blockWeeks)) ?? []; };
 
   /** The exercise's line, its mark and its rung follow the sets. */
   const paint = (card: HTMLElement) => {
     const log = logFor(id, date, false), e = exerciseById(card.querySelector<HTMLElement>('.set[data-ex]')?.dataset['ex'] ?? '');
     if (!e) return;
-    const all = card.querySelectorAll('.set[data-ex]').length, done = log?.entries.find((x) => x.exerciseId === e.id)?.sets.filter((s) => s.reps > 0) ?? [];
+    const all = card.querySelectorAll('.set[data-ex]:not(.extra)').length, done = log?.entries.find((x) => x.exerciseId === e.id)?.sets.filter((s) => s.reps > 0) ?? [];
     card.classList.toggle('full', undone(card).length === 0);
     const sum = card.querySelector('[data-sum]'), left = root.querySelector('[data-left]');
     if (sum) sum.textContent = done.length ? setsText(done, unitOf(e), kgOf(e)) : card.dataset['short'] ?? '';
@@ -319,16 +362,21 @@ export function sessionBind(id: string, dateArg?: string): void {
     if (left) left.textContent = leftText(planned(), log);
   };
 
+  const sayDone = (log: SessionLog) => {
+    const button = root.querySelector('[data-finish]'), left = root.querySelector('[data-left]');
+    if (button) button.textContent = finishText(log.done);
+    if (left) left.textContent = leftText(planned(), log);
+  };
+
   /** After the last set there is nothing left to ask: the session is saved as done. */
   const closeIfFull = (): boolean => {
     const log = logFor(id, date, false);
-    if (!log || log.done || root.querySelector('.set[data-ex]:not(.done)')) return false;
+    if (!log || undone(root).length) return false;
+    if (log.done) return true;
     log.done = true;
     commit();
     stopRest();
-    const button = root.querySelector('[data-finish]'), left = root.querySelector('[data-left]');
-    if (button) button.textContent = finishText(true);
-    if (left) left.textContent = leftText(planned(), log);
+    sayDone(log);
     window.setTimeout(() => finale(id, date), still() ? 0 : 900);
     return true;
   };
@@ -344,6 +392,8 @@ export function sessionBind(id: string, dateArg?: string): void {
     entry.sets[i] = set;
     row.classList.toggle('done', set.reps > 0);
     row.querySelector('[data-tick]')?.setAttribute('aria-pressed', String(set.reps > 0));
+    // every set taken back: the day is no longer a day of training
+    if (log.done && !doneIn(log).sets) { log.done = false; sayDone(log); }
     const said = correctNext(row);
     commit();
     const card = row.closest<HTMLElement>('.exc');
@@ -372,8 +422,20 @@ export function sessionBind(id: string, dateArg?: string): void {
       if (log) { log.note = t.value.slice(0, 500); commit(); }
       return;
     }
-    const row = t.closest<HTMLElement>('.set[data-ex]');
-    if (row) { store(row); closeIfFull(); }
+    const row = t.closest<HTMLElement>('.set[data-ex]'), e = exerciseById(row?.dataset['ex'] ?? ''), kg = row?.querySelector<HTMLInputElement>('[name="kg"]');
+    if (!row || !e || !kg) return;
+    // only the reps typed: the weight is the one suggested
+    if (!kg.value.trim() && isNumber(kg.placeholder) && readRow(row).reps > 0) kg.value = kg.placeholder;
+    const off = strange(e, readRow(row));
+    if (off) { toast(off); return; }
+    if (readRow(row).reps > 0 && noWeight(row)) return;
+    store(row); closeIfFull();
+  });
+  // a number still being typed is saved as the finger leaves its field for the tick, so what the tap means is read before that
+  let pressed: { row: HTMLElement; done: boolean } | null = null;
+  root.addEventListener('pointerdown', (ev) => {
+    const row = ev.target instanceof Element ? ev.target.closest('[data-tick]')?.closest<HTMLElement>('.set[data-ex]') : null;
+    pressed = row ? { row, done: row.classList.contains('done') } : null;
   });
   root.addEventListener('focusin', (ev) => { if (ev.target instanceof HTMLInputElement) ev.target.select(); });
   root.addEventListener('click', (ev) => {
@@ -382,19 +444,26 @@ export function sessionBind(id: string, dateArg?: string): void {
     if (!(t instanceof Element)) return;
     const tick = t.closest<HTMLElement>('[data-tick]');
     if (tick) {
-      const row = tick.closest<HTMLElement>('.set[data-ex]'), card = tick.closest<HTMLElement>('.exc');
-      if (!row || !card) return;
+      const row = tick.closest<HTMLElement>('.set[data-ex]'), card = tick.closest<HTMLElement>('.exc'), e = exerciseById(row?.dataset['ex'] ?? '');
+      if (!row || !card || !e) return;
+      wakeSound();
+      const was = pressed?.row === row ? pressed.done : row.classList.contains('done');
+      pressed = null;
       // a tap by mistake is taken back with another one
-      if (row.classList.contains('done')) {
+      if (was) {
         row.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[name="reps"], [name="rpe"]').forEach((x) => { x.value = ''; });
         store(row); stopRest(); haptic();
         return;
       }
+      const missing = noWeight(row);
+      if (missing) { toast('Scrie întâi greutatea.'); missing.focus(); return; }
       // an empty row takes the suggested numbers: one tap for a set done as planned
       row.querySelectorAll<HTMLInputElement>('input').forEach((inp) => {
-        if (!inp.value && /^\d+([.,]\d+)?$/.test(inp.placeholder)) inp.value = inp.placeholder;
-        if (!inp.value && inp.name === 'reps') inp.value = inp.placeholder.replace(/[^\d].*$/, '');
+        if (!inp.value.trim() && isNumber(inp.placeholder)) inp.value = inp.placeholder;
+        if (!inp.value.trim() && inp.name === 'reps') inp.value = inp.placeholder.replace(/[^\d].*$/, '');
       });
+      const off = strange(e, readRow(row));
+      if (off) { toast(off); return; }
       store(row);
       haptic(undone(card).length ? 'light' : 'success');
       if (closeIfFull()) return;
@@ -407,11 +476,20 @@ export function sessionBind(id: string, dateArg?: string): void {
       };
       // past the last full rep nothing is left by design: the answer is about the set before the technique
       const question = row.classList.contains('more') ? 'Înainte de tehnică, câte repetări mai puteai face?' : 'Câte repetări mai puteai face?';
-      startRest(Number(tick.dataset['tick'] ?? 90), sayNext(card, next), select?.value || exerciseById(row.dataset['ex'] ?? '')?.timed ? '' : question);
+      startRest(Number(tick.dataset['tick'] ?? 90), sayNext(card, next), select?.value || e.timed ? '' : question);
       moveOn(card, next);
       return;
     }
     if (t.closest('[data-finish]')) {
+      // typed, but not in the log: without its weight a set would be lost without a word
+      const half = undone(root).find((r) => readRow(r).reps > 0), of = exerciseById(half?.dataset['ex'] ?? '');
+      if (half && of) {
+        const card = half.closest<HTMLDetailsElement>('details.exc');
+        if (card && !card.open) fold(card);
+        toast(strange(of, readRow(half)) || `Lipsește greutatea la ${of.name}.`);
+        window.setTimeout(() => reach(half, 'center'), still() ? 0 : 320);
+        return;
+      }
       const log = logFor(id, date, false), sets = log ? doneIn(log).sets : 0;
       if (!log || !sets) { toast('Notează cel puțin o serie.'); return; }
       const first = !log.done;

@@ -1,5 +1,5 @@
 /* The app's shared pieces: the state, the derived program and week, routing, formatting and small view helpers. */
-import { signsNow, withShifts, type Situation } from '../logic/autopilot.ts';
+import { noteAsk, signsNow, withShifts, type Situation } from '../logic/autopilot.ts';
 import type { BookPack, BookProgram } from '../logic/book.ts';
 import { fromBook, programByNumber } from '../logic/bookprogram.ts';
 import { savedPack } from '../logic/bookstore.ts';
@@ -7,7 +7,7 @@ import { planCardio, type CardioDay } from '../logic/cardio.ts';
 import { addDays, dateRo, daysBetween, mondayOf } from '../logic/dates.ts';
 import { blockStart, generate, weekOf, type Program, type WeekPlan } from '../logic/generator.ts';
 import type { Profile } from '../logic/profile.ts';
-import { load, save, type State } from '../logic/store.ts';
+import { load, save, type SessionLog, type State } from '../logic/store.ts';
 import { withChosen } from '../logic/techniques.ts';
 import { planWeek, worked, type DayPlan } from '../logic/week.ts';
 
@@ -48,7 +48,9 @@ export const earlyDeloadOn = (day = today()) => !!state.early && day >= state.ea
 export function currentWeek(day = today()): WeekPlan {
   const prog = program();
   const weeks = prog?.blockWeeks ?? 6;
-  const w = weekOf(state.start || mondayOf(day), day, weeks);
+  // the days before a deload that came early belong to the block it cut short
+  const start = state.early && day < state.early.from ? state.early.start : state.start;
+  const w = weekOf(start || mondayOf(day), day, weeks);
   if (earlyDeloadOn(day)) return { ...w, week: weeks, deload: true, label: 'Descărcare mai devreme' };
   // a book program has no entry or peak week: the table is the same until the lighter week
   return prog?.book && !w.deload ? { ...w, label: `Săptămâna ${w.week}` } : w;
@@ -103,12 +105,25 @@ export const cardioWeek = (): CardioDay[] => cardioFrom(today(), weekPlan(), sta
 export const cardioAsked = (day: string): CardioDay | undefined =>
   cardioFrom(day, planOn(day), Object.fromEntries(Object.entries(state.cardio).filter(([d]) => d < day))).find((c) => c.date === day);
 
-let saved = JSON.stringify(state);
+/** Until this hour a session begun the evening before is still going on. */
+const NIGHT_ENDS = 4;
+export function lateSession(): SessionLog | undefined {
+  if (new Date().getHours() >= NIGHT_ENDS) return undefined;
+  const before = addDays(today(), -1);
+  return Object.values(state.logs).find((l) => l.date === before && !l.done && l.entries.some((e) => e.sets.some((s) => s.reps > 0)));
+}
+
+let saved = JSON.stringify(state), full = false;
 let changed: (own: boolean) => void = () => {};
 /** Told after a save that really changed something, and whether the app did it by itself. */
 export const onChange = (f: (own: boolean) => void) => { changed = f; };
 export function commit(own = false): void {
-  save(state);
+  const plan = program();
+  if (plan) noteAsk(state.auto, plan.sessions.length, today());
+  const kept = save(state);
+  // said after the message of the action itself, which would cover it
+  if (!kept && !full) window.setTimeout(() => toast('Telefonul nu mai are loc: ce notezi acum se pierde la închidere. Eliberează spațiu.'), 3400);
+  full = !kept;
   const now = JSON.stringify(state);
   if (now === saved) return;
   saved = now;
@@ -117,6 +132,8 @@ export function commit(own = false): void {
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] ?? c));
 export const n1 = (v: number) => v.toLocaleString('ro-RO', { maximumFractionDigits: 1 });
+/** A weight: the small plates give numbers such as 11,25. */
+export const kilos = (v: number) => v.toLocaleString('ro-RO', { maximumFractionDigits: 2, useGrouping: false });
 export const range = (r: [number, number], unit = '') => `${r[0]}–${r[1]}${unit}`;
 
 export const DAY_NAMES = ['Luni', 'Marți', 'Miercuri', 'Joi', 'Vineri', 'Sâmbătă', 'Duminică'];
@@ -133,9 +150,9 @@ export const photo = (name: string) => `${import.meta.env.BASE_URL}photos/${name
 /** A photo that fills its box. */
 export const picture = (name: string) => `<img src="${photo(name)}" alt="" decoding="async" draggable="false" style="object-position:${PHOTOS[name] ?? '50% 50%'}">`;
 
+/** The number a field starts with: "60,5", "60 kg". 0 when there is none. */
 export function parseNum(v: FormDataEntryValue | null | undefined): number {
-  const n = Number(String(v ?? '').replace(',', '.').trim());
-  return Number.isFinite(n) ? n : 0;
+  return Number(/^-?\d*\.?\d+/.exec(String(v ?? '').trim().replace(',', '.'))?.[0] ?? 0);
 }
 
 export function go(route: string): void {
@@ -152,15 +169,22 @@ export const setRenderer = (f: () => void) => { renderer = f; };
 export const render = () => renderer();
 
 let toastTimer = 0;
-export function toast(text: string): void {
+/** A short message; with `undo`, a button that takes back what was just done. */
+export function toast(text: string, undo?: () => void, label = 'Anulează'): void {
   // under the opening nobody would see it
-  if (document.getElementById('opening')) { window.setTimeout(() => toast(text), 300); return; }
+  if (document.getElementById('opening')) { window.setTimeout(() => toast(text, undo, label), 300); return; }
   const el = document.getElementById('toast');
   if (!el) return;
   el.textContent = text;
+  if (undo) {
+    const button = document.createElement('button');
+    button.textContent = label;
+    button.addEventListener('click', () => { el.classList.remove('on'); undo(); });
+    el.append(button);
+  }
   el.classList.add('on');
   window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => el.classList.remove('on'), 3200);
+  toastTimer = window.setTimeout(() => el.classList.remove('on'), undo ? 6500 : Math.max(3200, text.length * 55));
 }
 
 const SLATS = `<i class="slats" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<b style="--i:${i}"></b>`).join('')}</i>`;

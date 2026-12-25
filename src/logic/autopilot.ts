@@ -14,18 +14,24 @@ import { defaultWeekdays, GOAL_NAMES, LEVEL_NAMES, type Goal, type Level, type P
 import { bestE1rm, historyOf, plateau, ROTATE_AFTER, ROTATE_ANYWAY, STALL_WEEKS, stallCause, weeksInUse, type Done, type StallCause, type StallFacts } from './progress.ts';
 import { DELOAD_SIGNS, earlyDeload, falling, measuredSigns, nightsNow } from './recovery.ts';
 import type { SessionLog, State } from './store.ts';
+import { many } from './words.ts';
+
+export { many };
 
 export const CHANGE_KINDS = ['program', 'sets', 'swap', 'deload', 'level', 'days', 'restart', 'goal'] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
-/** One thing the app changed by itself: what, why, and what was there before, to be able to go back. */
-export interface Change { id: string; date: string; kind: ChangeKind; slot: string; text: string; why: string; before: string; undone: boolean }
+/** One thing the app changed by itself: what, why, what was there before, to be able to go back, and what it put there. */
+export interface Change { id: string; date: string; kind: ChangeKind; slot: string; text: string; why: string; before: string; after: string; undone: boolean }
 
 /** Sets added to an exercise or taken from it; `until` is empty for a change that stays. */
 export interface SetShift { by: number; until: string }
 
 /** What the food is for, as NUTRIX has it: a deficit, or holding the weight and gaining. */
 export type Food = 'cut' | 'hold';
+
+/** How many sessions a week the plan has, from the day it has that many. */
+export interface Ask { from: string; n: number }
 
 export interface Auto {
   /** The app picks the program; false once the user picked one. */
@@ -38,10 +44,12 @@ export interface Auto {
   block: string;
   /** The day the program being followed started, or started over: the weeks before it say nothing about its volume. */
   since: string;
+  /** Oldest first: a week behind is judged by the plan it had, not by the one of today. */
+  asks: Ask[];
   changes: Change[];
 }
 
-export const freshAuto = (): Auto => ({ program: true, food: '', sets: {}, block: '', since: '', changes: [] });
+export const freshAuto = (): Auto => ({ program: true, food: '', sets: {}, block: '', since: '', asks: [], changes: [] });
 
 /** Everything a decision is made from. `program` already carries the set changes made before. */
 export interface Situation {
@@ -79,8 +87,6 @@ const EASED_DAYS = 56;
 const REFUSED = { sets: 4, swap: 9, deload: 1, level: 12, days: 12 };
 
 const ro = (v: number) => v.toLocaleString('ro-RO', { maximumFractionDigits: 1 });
-/** "4 zile", "20 de zile". */
-export const many = (n: number, one: string, more: string) => (n === 1 ? `${n} ${one}` : `${n} ${n % 100 >= 20 || (n > 0 && n % 100 === 0) ? 'de ' : ''}${more}`);
 const nameOf = (x: PlannedExercise) => exerciseById(x.exerciseId)?.name ?? x.exerciseId;
 
 const refused = (s: Situation, kind: keyof typeof REFUSED, slot = '') =>
@@ -107,11 +113,22 @@ export function withShifts(prog: Program, sets: Auto['sets'], today: string): Pr
 
 const doneDates = (logs: SessionLog[]) => logs.filter((l) => l.done).map((l) => l.date).sort();
 
+/** Writes down how many sessions a week the plan has, when that number changes. */
+export function noteAsk(auto: Auto, n: number, today: string): void {
+  if (auto.asks.at(-1)?.n !== n) auto.asks = [...auto.asks.filter((a) => a.from < today), { from: today, n }].slice(-60);
+}
+
+/** Sessions asked in the seven days from `from`. In a week when the plan changed, the smaller number: neither had it whole. */
+export function askedIn(auto: Auto, from: string, now: number): number {
+  const to = addDays(from, 6), before = auto.asks.filter((a) => a.from <= from).at(-1) ?? auto.asks[0];
+  return Math.min(before?.n ?? now, ...auto.asks.filter((a) => a.from > from && a.from <= to).map((a) => a.n));
+}
+
 /** Sessions done against planned over the last weeks, or since the first one. */
-export function kept(logs: SessionLog[], perWeek: number, today: string, most = 4): { done: number; planned: number; weeks: number } {
+export function kept(logs: SessionLog[], auto: Auto, perWeek: number, today: string, most = 4): { done: number; planned: number; weeks: number } {
   const dates = doneDates(logs), first = dates[0];
   const weeks = Math.max(1, Math.min(most, first ? Math.floor(daysBetween(first, today) / 7) : 1));
-  return { done: dates.filter((d) => d > addDays(today, -7 * weeks) && d <= today).length, planned: perWeek * weeks, weeks };
+  return { done: dates.filter((d) => d > addDays(today, -7 * weeks) && d <= today).length, planned: Array.from({ length: weeks }, (_, i) => askedIn(auto, addDays(today, -7 * i - 6), perWeek)).reduce((a, b) => a + b, 0), weeks };
 }
 
 /** The compound lifts of the program, each once. */
@@ -141,7 +158,7 @@ const sinceChange = (s: Situation, x: PlannedExercise, e: Exercise): Done[] => h
 
 /** The big lifts standing still, with the first question of the stall chart the log answers with no. */
 export function stalls(s: Situation): Stall[] {
-  const weeks = STALL_WEEKS[s.profile.level], k = kept(s.logs, s.program.sessions.length, s.today, weeks);
+  const weeks = STALL_WEEKS[s.profile.level], k = kept(s.logs, s.auto, s.program.sessions.length, s.today, weeks);
   const signs = signsNow(s).length, sleep = nightsNow(s.sleep, s.today) ?? s.profile.sleepH;
   return bigLifts(s.program).flatMap(({ x, e }) => {
     const h = sinceChange(s, x, e);
@@ -167,9 +184,10 @@ function variation(s: Situation, x: PlannedExercise): Exercise | null {
 
 function restart(s: Situation): Move | null {
   const last = doneDates(s.logs).filter((d) => d <= s.today).at(-1), monday = mondayOf(s.today);
-  const away = last ? daysBetween(last, s.today) : 0;
+  // before the first session the weeks run on empty: the block waits for it
+  const away = daysBetween(last ?? s.start, s.today);
   if (away < BREAK_DAYS || s.start >= monday) return null;
-  return { kind: 'restart', start: monday, text: 'Blocul a pornit din nou, de la prima săptămână', why: `Au trecut ${many(away, 'zi', 'zile')} de la ultimul antrenament. Până la 2–3 săptămâni de pauză nu se pierde mare lucru.` };
+  return { kind: 'restart', start: monday, text: 'Blocul a pornit din nou, de la prima săptămână', why: last ? `Au trecut ${many(away, 'zi', 'zile')} de la ultimul antrenament. Până la 2–3 săptămâni de pauză nu se pierde mare lucru.` : 'Niciun antrenament până acum, așa că programul te așteaptă de la început.' };
 }
 
 function deload(s: Situation): Move | null {
@@ -187,7 +205,7 @@ function deload(s: Situation): Move | null {
 function nextLevel(s: Situation): Move | null {
   const first = doneDates(s.logs)[0], weeks = 16;
   if (s.profile.level !== 'beginner' || !first || daysBetween(first, s.today) < weeks * 7 || madeToday(s, 'level') || refused(s, 'level')) return null;
-  const k = kept(s.logs, s.program.sessions.length, s.today, weeks);
+  const k = kept(s.logs, s.auto, s.program.sessions.length, s.today, weeks);
   if (k.done / k.planned < 0.75 || (nightsNow(s.sleep, s.today) ?? s.profile.sleepH) < 7 || signsNow(s).length) return null;
   let ups = 0, of = 0;
   for (const { e } of bigLifts(s.program)) {
@@ -333,11 +351,14 @@ export function follow(st: State, book: State['book'], today: string): void {
   st.auto.since = today;
 }
 
+const daysText = (p: Profile) => `${p.days}|${p.weekdays.join(',')}`;
+const shiftText = (v: SetShift | undefined) => (v ? `${v.by}|${v.until}` : '');
+
 /** Carries out a move and writes it down. `block` is the first day of today's block. */
 export function applyMove(st: State, m: Move, today: string, block: string): void {
   if (m.kind === 'block') { st.auto.block = block; return; }
   const p = st.profile;
-  let before = '';
+  let before = '', after = '';
   switch (m.kind) {
     case 'program':
       follow(st, { n: m.n, weekdays: m.weekdays }, today);
@@ -357,47 +378,55 @@ export function applyMove(st: State, m: Move, today: string, block: string): voi
     }
     case 'level':
       if (!p) return;
-      before = p.level;
+      before = p.level; after = m.level;
       p.level = m.level;
       break;
     case 'days':
       if (!p) return;
-      before = `${p.days}|${p.weekdays.join(',')}`;
+      before = daysText(p);
       p.days = m.days; p.weekdays = m.weekdays;
+      after = daysText(p);
       break;
     case 'goal':
       if (!p) return;
-      before = p.goal;
+      before = p.goal; after = m.goal;
       p.goal = m.goal;
       break;
-    case 'sets': {
-      const old = st.auto.sets[m.slot];
-      before = old ? `${old.by}|${old.until}` : '';
+    case 'sets':
+      before = shiftText(st.auto.sets[m.slot]);
       st.auto.sets[m.slot] = { by: m.by, until: m.until };
+      after = shiftText(st.auto.sets[m.slot]);
       break;
-    }
-    case 'swap':
-      before = st.swaps[m.slot] ?? '';
+    case 'swap': {
+      // the set added to the old exercise goes away with it, and comes back with it
+      const shift = shiftText(st.auto.sets[m.slot]);
+      before = `${st.swaps[m.slot] ?? ''}${shift && `|${shift}`}`; after = m.to;
       st.swaps[m.slot] = m.to;
       delete st.auto.sets[m.slot];
       break;
+    }
   }
   // a new level or number of days is a new program: its first block starts now
   if (m.kind === 'level' || m.kind === 'days') { st.start = block; st.auto.block = block; st.auto.since = today; }
   const slot = 'slot' in m ? m.slot : '';
   const id = `${today}-${st.auto.changes.filter((c) => c.date === today).length + 1}`;
-  st.auto.changes = [...st.auto.changes, { id, date: today, kind: m.kind, slot, text: m.text, why: m.why, before, undone: false }].slice(-60);
+  st.auto.changes = [...st.auto.changes, { id, date: today, kind: m.kind, slot, text: m.text, why: m.why, before, after, undone: false }].slice(-60);
 }
 
-/** Can this change still be taken back? Only the last one of its kind, and only while it still does something. */
+/** Can this change still be taken back? Only the last one of its kind, and only while what it put there still stands: what
+ *  the user picked since is not the app's to undo. */
 export function canUndo(st: State, c: Change, today: string): boolean {
-  if (c.undone || st.auto.changes.filter((x) => x.kind === c.kind && x.slot === c.slot).at(-1)?.id !== c.id) return false;
+  const p = st.profile;
+  if (!p || c.undone || st.auto.changes.filter((x) => x.kind === c.kind && x.slot === c.slot).at(-1)?.id !== c.id) return false;
+  // a change saved before 2026-12-26 does not say what it put there
+  const stands = (now: string) => (c.after ? now === c.after : now !== c.before);
   switch (c.kind) {
     case 'deload': return st.early != null && today <= st.early.until;
-    case 'sets': return shiftOf(st.auto.sets, c.slot, today) !== 0;
-    case 'swap': return (st.swaps[c.slot] ?? '') !== c.before;
-    case 'level': case 'days': return true;
-    case 'goal': return st.profile?.goal !== c.before;
+    case 'sets': return shiftOf(st.auto.sets, c.slot, today) !== 0 && stands(shiftText(st.auto.sets[c.slot]));
+    case 'swap': return stands(st.swaps[c.slot] ?? '');
+    case 'level': return stands(p.level);
+    case 'days': return stands(daysText(p));
+    case 'goal': return stands(p.goal);
     default: return false;
   }
 }
@@ -406,13 +435,16 @@ export function canUndo(st: State, c: Change, today: string): boolean {
 export function undoChange(st: State, id: string, today: string): void {
   const c = st.auto.changes.find((x) => x.id === id), p = st.profile;
   if (!c || !p || !canUndo(st, c, today)) return;
-  const [a = '', b = ''] = c.before.split('|');
+  const [a = '', b = '', until = ''] = c.before.split('|');
   if (c.kind === 'deload' && st.early) { st.start = st.early.start; st.early = null; }
   if (c.kind === 'level') p.level = a === 'beginner' || a === 'advanced' ? a : 'intermediate';
   if (c.kind === 'days') { p.days = Number(a); p.weekdays = b.split(',').map(Number); }
   if (c.kind === 'goal') p.goal = a === 'fatloss' || a === 'strength' ? a : 'muscle';
   if (c.kind === 'sets') { if (a) st.auto.sets[c.slot] = { by: Number(a), until: b }; else delete st.auto.sets[c.slot]; }
-  if (c.kind === 'swap') { if (c.before) st.swaps[c.slot] = c.before; else delete st.swaps[c.slot]; }
+  if (c.kind === 'swap') {
+    if (a) st.swaps[c.slot] = a; else delete st.swaps[c.slot];
+    if (b) st.auto.sets[c.slot] = { by: Number(b), until };
+  }
   // the refusal counts from the day it was undone
   st.auto.changes = st.auto.changes.map((x) => (x.id === id ? { ...x, undone: true, date: today } : x));
 }

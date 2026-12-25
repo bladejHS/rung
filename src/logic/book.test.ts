@@ -103,6 +103,17 @@ test('limits use the printed substitutions first and never double an exercise of
   assert.equal(mine.notes.length, 1);
 });
 
+test('a pick by hand stays the only one of its kind in the day', () => {
+  const day = pack.programs[0]!.days[0]!, ids = (rows: Record<number, string>) => choices(day, free, (j) => rows[j]).map((c) => c.e.id);
+  const [first, second] = ids({});
+  // the first row was swapped to what the second one prints, while the second was out because of a pain that has passed
+  const after = ids({ 0: second! });
+  assert.equal(after[0], second);
+  assert.equal(new Set(after).size, after.length, after.join());
+  assert.equal(new Set(ids({ 0: 'pec_deck', 1: 'pec_deck' })).size, 3, 'two rows sent to the same exercise');
+  assert.notEqual(first, second);
+});
+
 test('a row nothing can stand in for is left out, and its superset partner is done alone', () => {
   const b = { ...pack.programs[0]!, days: [{ name: 'Upper #1', time: '60', rest: '2-3', rows: [row({ ss: '1', en: 'Dip', id: 'dip', s1id: 'pec_deck', s2id: 'bench' }), row({ ss: '1', en: 'Plank', id: 'plank' })] }] };
   assert.deepEqual(fromBook(b, free, {}, [0]).sessions[0]?.exercises.map((x) => x.superset), ['1', '1']);

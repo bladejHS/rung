@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { answer, applyMove, canUndo, decide, follow, followFood, freshAuto, pickProgram, signsNow, stalls, undoChange, withShifts, type Situation } from './autopilot.ts';
+import { answer, applyMove, askedIn, canUndo, decide, follow, followFood, freshAuto, kept, noteAsk, pickProgram, signsNow, stalls, undoChange, withShifts, type Situation } from './autopilot.ts';
 import type { BookPack } from './book.ts';
 import { cardioCount, cardioMinutes, cardioRise, planCardio } from './cardio.ts';
 import { addDays, mondayOf } from './dates.ts';
 import { blockStart, generate, weekOf, type Program, type SessionPlan } from './generator.ts';
 import { blankProfile, defaultWeekdays, type Profile } from './profile.ts';
-import { emptyState, type SessionLog, type State } from './store.ts';
+import { emptyState, parseState, type SessionLog, type State } from './store.ts';
 import { planWeek, sameMuscles } from './week.ts';
 
 const START = '2027-01-04'; // a Monday
@@ -55,6 +55,18 @@ const flat = (st: State, rpe: number | null = 8) => { for (let w = 0; w < 6; w++
 const SIX = addDays(START, 40);
 const slotIn = (st: State, slot: string, d: string) => programOf(st, d).sessions.flatMap((s) => s.exercises).find((x) => x.slotKey === slot)!;
 
+test('a week behind is judged by the plan it had, not by the one of today', () => {
+  const st = fresh({ days: 2, weekdays: [0, 3] }), { auto } = st;
+  noteAsk(auto, 2, START); noteAsk(auto, 2, addDays(START, 9)); noteAsk(auto, 6, addDays(START, 31));
+  assert.equal(auto.asks.length, 2);
+  // before the first note, under the old plan, in the week of the change, under the new plan
+  assert.deepEqual([-14, 7, 28, 35].map((d) => askedIn(auto, addDays(START, d), 6)), [2, 2, 2, 6]);
+  assert.equal(askedIn(freshAuto(), START, 4), 4, 'an older save has no notes');
+  const logs = [0, 3, 7, 10, 14, 17, 21, 24].map((d): SessionLog => ({ sessionId: 'FB2_A', date: addDays(START, d), week: 1, block: 1, done: true, light: false, note: '', entries: [] }));
+  assert.deepEqual(kept(logs, auto, 6, addDays(START, 27), 4), { done: 6, planned: 6, weeks: 3 });
+  assert.deepEqual(parseState(JSON.parse(JSON.stringify(st))).auto.asks, auto.asks);
+});
+
 test('a steady lifter who gains is left alone', () => {
   const st = fresh();
   for (let w = 0; w < 4; w++) { weekOfTraining(st, w, 50 + w * 2.5); assert.deepEqual(step(st, addDays(START, w * 7 + 5)), []); }
@@ -101,7 +113,7 @@ test('sets are added while there is room: under the top of the range of Table 8.
 test('a lift that stands still again after the extra set gets a variation, never an exercise already in the day', () => {
   const st = fresh({ level: 'beginner' });
   const slot = 'UP1:0', x = programOf(st, START).sessions[0]!.exercises[0]!;
-  st.auto.changes.push({ id: 'a', date: addDays(START, -1), kind: 'sets', slot, text: '', why: '', before: '', undone: false });
+  st.auto.changes.push({ id: 'a', date: addDays(START, -1), kind: 'sets', slot, text: '', why: '', before: '', after: '', undone: false });
   st.auto.sets[slot] = { by: 1, until: '' };
   // the other lifts move, this one does not
   for (let w = 0; w < 6; w++) { weekOfTraining(st, w, 50 + w * 5); for (const l of Object.values(st.logs)) for (const e of l.entries) if (e.exerciseId === x.exerciseId) e.sets.forEach((s) => { s.kg = 50; }); }
@@ -195,6 +207,41 @@ test('two weeks away start the block over, once for each break', () => {
   assert.deepEqual(step(st, back), []);
   assert.deepEqual(step(st, addDays(back, 7)), ['restart']);
   assert.equal(st.auto.changes.length, 1, 'still away: one line, not one a week');
+});
+
+test('a program never started waits: weeks with no session at all begin the block again', () => {
+  const st = fresh(), late = addDays(START, 23);
+  assert.deepEqual(step(st, addDays(START, 9)), []);
+  assert.deepEqual(step(st, late), ['restart']);
+  assert.equal(st.start, mondayOf(late));
+  assert.match(st.auto.changes[0]?.why ?? '', /Niciun antrenament până acum/);
+});
+
+test('what the user picked since is not taken back', () => {
+  const st = fresh({ level: 'beginner' }), p = st.profile;
+  assert.ok(p);
+  applyMove(st, { kind: 'level', level: 'intermediate', text: '', why: '' }, START, START);
+  applyMove(st, { kind: 'days', days: 3, weekdays: [0, 2, 4], text: '', why: '' }, START, START);
+  applyMove(st, { kind: 'goal', goal: 'fatloss', text: '', why: '' }, START, START);
+  applyMove(st, { kind: 'swap', slot: 'UP1:1', to: 'pulldown', text: '', why: '' }, START, START);
+  const [level, days, goal, swap] = st.auto.changes;
+  assert.ok(level && days && goal && swap);
+  for (const c of [level, days, goal, swap]) assert.ok(canUndo(st, c, START), c.kind);
+  p.level = 'advanced'; p.weekdays = [1, 3, 5]; p.goal = 'strength'; st.swaps['UP1:1'] = 'chest_row';
+  for (const c of [level, days, goal, swap]) {
+    assert.ok(!canUndo(st, c, START), c.kind);
+    undoChange(st, c.id, START);
+  }
+  assert.deepEqual([p.level, p.weekdays, p.goal, st.swaps['UP1:1']], ['advanced', [1, 3, 5], 'strength', 'chest_row']);
+});
+
+test('an exercise put back brings back the set added to it', () => {
+  const st = fresh(), slot = 'UP1:1';
+  st.auto.sets[slot] = { by: -1, until: addDays(START, 14) };
+  applyMove(st, { kind: 'swap', slot, to: 'pulldown', text: '', why: '' }, START, START);
+  assert.deepEqual([st.swaps[slot], st.auto.sets[slot]], ['pulldown', undefined]);
+  undoChange(st, st.auto.changes[0]?.id ?? '', START);
+  assert.deepEqual([st.swaps[slot], st.auto.sets[slot]], [undefined, { by: -1, until: addDays(START, 14) }]);
 });
 
 test('at a new block two accessories at most make room for a variation; the main lifts and what still gains stay', () => {
