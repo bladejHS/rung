@@ -2,7 +2,7 @@
    (rung 2), sets toward the weekly volume of Table 8.1 (rung 5), reps, RPE and rest from the goal (rungs 3, 7, 8),
    techniques on the last set from the intermediate level (rung 9), and a block that ends in a deload (rung 10).
    Pure: the same answers always give the same program. */
-import { byMuscle, EXERCISES, exerciseById, MUSCLES, type Equipment, type Exercise, type Muscle, type Technique } from '../data/exercises.ts';
+import { byHandOnly, byMuscle, EXERCISES, exerciseById, MUSCLES, type Equipment, type Exercise, type Muscle, type Technique } from '../data/exercises.ts';
 import { addDays } from './dates.ts';
 import { PAIN_NAMES, type Goal, type Level, type Pain, type Profile } from './profile.ts';
 import { ownTechnique } from './techniques.ts';
@@ -213,7 +213,7 @@ function pickExercise(slot: Slot, p: Profile, used: Set<string>): { id: string; 
   if (p.level === 'beginner') ok.sort((a, b) => beginnerRank(a) - beginnerRank(b));
   if (!ok.length) {
     const pattern = exerciseById(slot.options[0]!)?.pattern;
-    const fallback = EXERCISES.filter((e) => e.pattern === pattern && usable(e, p));
+    const fallback = EXERCISES.filter((e) => e.pattern === pattern && !byHandOnly(e) && usable(e, p));
     if (!fallback.length) return null;
     ok.push(...fallback);
   }
@@ -226,7 +226,7 @@ function pickExercise(slot: Slot, p: Profile, used: Set<string>): { id: string; 
   const fresh = ok.find((e) => rank(e) === best && !used.has(e.id)) ?? ok[0]!;
   const subs = ok.filter((e) => e.id !== fresh.id).slice(0, 2).map((e) => e.id);
   if (subs.length < 2) {
-    for (const e of EXERCISES) if (subs.length < 2 && e.pattern === fresh.pattern && e.id !== fresh.id && !subs.includes(e.id) && usable(e, p)) subs.push(e.id);
+    for (const e of EXERCISES) if (subs.length < 2 && e.pattern === fresh.pattern && !byHandOnly(e) && e.id !== fresh.id && !subs.includes(e.id) && usable(e, p)) subs.push(e.id);
   }
   return { id: fresh.id, subs };
 }

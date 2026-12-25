@@ -251,7 +251,8 @@ const LOWER_ABS = ['chair_leg_raise', 'hanging_leg_raise', 'leg_raise', 'reverse
 export const isLowerAbs = (e: Exercise) => LOWER_ABS.includes(e.id);
 
 /** Stand-ins the user asked for (2026-12-25), next to the printed ones. Only a tap picks them, never the autopilot. */
-export const extraSubs = (e: Exercise): string[] => (isLowerAbs(e) && e.id !== 'dragon_flag' ? ['dragon_flag'] : []);
+export const byHandOnly = (e: Exercise) => e.id === 'dragon_flag';
+export const extraSubs = (e: Exercise): string[] => (isLowerAbs(e) && !byHandOnly(e) ? ['dragon_flag'] : []);
 
 export const MUSCLE_NAMES: Record<Muscle, string> = {
   chest: 'Piept', back: 'Spate', sideDelts: 'Umeri laterali', rearDelts: 'Umeri posteriori', quads: 'Cvadricepși',

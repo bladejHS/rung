@@ -119,6 +119,8 @@ test('the dragon flag stands in for lower abs only when picked by hand, with its
   assert.deepEqual(extraSubs(exerciseById('cable_crunch')!), []);
   const own = fromBook(b, free, {}, [0]).sessions[0]!.exercises[0]!;
   assert.deepEqual([own.exerciseId, own.subs, own.reps], ['chair_leg_raise', ['hanging_leg_raise', 'leg_raise'], [10, 20]]);
+  const bare: Profile = { ...free, avoid: EXERCISES.filter((e) => e.pattern === 'abs' && e.id !== 'dragon_flag').map((e) => e.id) };
+  assert.equal(choices(b.days[0]!, bare, () => undefined)[0]?.skip, true, 'left out rather than turned into a dragon flag');
   const mine = fromBook(b, { ...free, weightKg: 120 }, { [own.slotKey]: 'dragon_flag' }, [0]).sessions[0]!.exercises[0]!;
   assert.deepEqual([mine.exerciseId, mine.reps, mine.book?.reps, mine.subs[0]], ['dragon_flag', [5, 10], '5–10', 'chair_leg_raise']);
 });

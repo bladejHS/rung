@@ -1,6 +1,6 @@
 /* The twenty programs of chapter 15, run as printed: sets, reps, RPE, rest and techniques come straight from the table.
    Only an exercise the answers rule out changes, first with the two substitutions printed next to it. Pure. */
-import { byMuscle, EXERCISES, exerciseById, MUSCLE_NAMES, MUSCLES, type Exercise, type Technique } from '../data/exercises.ts';
+import { byHandOnly, byMuscle, EXERCISES, exerciseById, MUSCLE_NAMES, MUSCLES, type Exercise, type Technique } from '../data/exercises.ts';
 import type { BookDay, BookPack, BookProgram, BookRow } from './book.ts';
 import { mainMuscle, tooHeavy, volumeTargets, weeklyVolume, whyNot, type PlannedExercise, type Program, type SessionPlan } from './generator.ts';
 import type { Profile } from './profile.ts';
@@ -100,7 +100,7 @@ export function choices(day: BookDay, p: Profile, picked: (row: number) => strin
     if (own && !why) return { e: own, swapped: '' };
     const printed = opts.find((o) => o.from > 0 && !whyNot(o.e, p) && !taken.has(o.e.id));
     if (printed) { taken.add(printed.e.id); return { e: printed.e, swapped: `${why}; înlocuirea ${printed.from} din carte` }; }
-    const near = own ? EXERCISES.find((e) => e.pattern === own.pattern && !whyNot(e, p) && !taken.has(e.id)) : undefined;
+    const near = own ? EXERCISES.find((e) => e.pattern === own.pattern && !byHandOnly(e) && !whyNot(e, p) && !taken.has(e.id)) : undefined;
     if (near) { taken.add(near.id); return { e: near, swapped: `${why}; nici înlocuirile din carte nu se potrivesc, așa că aplicația a ales același tipar` }; }
     const last = own ?? opts[0]?.e ?? EXERCISES[0]!;
     return { e: last, swapped: `scos: ${why}, iar biblioteca nu are o variantă potrivită`, skip: true };
